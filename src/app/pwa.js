@@ -16,10 +16,12 @@ if('serviceWorker' in navigator){
 }
 // ---- ホーム画面への追加 ----
 const b=q('install'),ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);let ev=null;
-if(!standalone&&(ios||/Android/.test(navigator.userAgent)))b.hidden=false;
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;if(!standalone)b.hidden=false});
+b.hidden=standalone; // アイコンから開いたとき以外は必ず出す
+// LINEなど、ほかのアプリの中の画面で開いているか
+const inapp=/; wv\)|Line\/|FBA[NV]|Instagram/.test(navigator.userAgent)||(ios&&!/Safari\//.test(navigator.userAgent));
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e});
 addEventListener('appinstalled',()=>{b.hidden=true;q('howto').hidden=true});
-b.onclick=async()=>{if(ev){const e=ev;ev=null;e.prompt();await e.userChoice.catch(()=>{});return}q('hios').hidden=!ios;q('hand').hidden=ios;q('howto').hidden=false};
+b.onclick=async()=>{if(ev){const e=ev;ev=null;e.prompt();await e.userChoice.catch(()=>{});return}q('hin').hidden=!inapp;q('hios').hidden=!ios;q('hand').hidden=ios;q('howto').hidden=false};
 q('howclose').onclick=()=>q('howto').hidden=true;
 // ---- 傾けて遊ぶ間、画面が消えないようにする ----
 let lock=null;const keep=async()=>{if(document.hidden||(lock&&!lock.released)||!navigator.wakeLock)return;try{lock=await navigator.wakeLock.request('screen')}catch(e){}};

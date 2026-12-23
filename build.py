@@ -24,7 +24,7 @@ r('<title>','''<link rel="manifest" href="manifest.webmanifest"><link rel="icon"
 <title>''')
 r('<meta name="claude:search"','<meta name="description"')
 ex=open('src/app/extra.html').read().split('<!--split-->')
-r('    <p class="note" id="note" hidden></p>','    <p class="note" id="note" hidden></p>\n'+ex[0].rstrip())
+r('    <p class="note" id="note" hidden></p>',ex[0].rstrip()+'\n    <p class="note" id="note" hidden></p>')
 r('  <button id="mute">音を消す</button>','  <button id="mute">音を消す</button>\n  <p class="note" id="ver" style="text-align:center;font-size:13px"></p>')
 h=h.replace('<script src="game.js"></script>','<script src="game.js"></script>\n<script src="pwa.js"></script>')
 r('<script src="three.min.js"',ex[1].strip()+'\n<script src="three.min.js"')

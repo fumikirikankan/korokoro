@@ -92,8 +92,8 @@ button.go{background:var(--hot);color:#fff;font-size:21px;min-height:60px;box-sh
     <div id="skins"></div>
     <button class="go" id="tilt">傾けてスタート</button>
     <button id="touch">指でスタート</button>
+    <button id="install">ホーム画面に追加</button>
     <p class="note" id="note" hidden></p>
-    <button id="install" hidden style="min-height:44px;font-size:15px;background:#e3f1fa;box-shadow:none">ホーム画面に追加する</button>
   </div>
 </div>
 <div class="ui sheet" id="psheet" hidden><div>
@@ -118,9 +118,16 @@ button.go{background:var(--hot);color:#fff;font-size:21px;min-height:60px;box-sh
   <button class="go" id="next">つぎのステージ</button>
   <div class="row"><button id="again">もう一度</button><button id="home2">メニュー</button></div>
 </div></div>
+<style>
+#menu{overflow-y:auto}#menu .low{grid-template-columns:1fr 1fr}#menu .low>*{grid-column:1/-1}#menu #touch,#menu #install{grid-column:auto;font-size:15px;padding:8px 4px}#install{background:#ffd23f}#install[hidden]~*,#install[hidden]{grid-column:1/-1}
+#menu .low:has(#install[hidden]) #touch{grid-column:1/-1}
+@media(max-height:620px) and (orientation:portrait){#menu h1{font-size:32px;margin-top:2px}#menu .low{gap:9px;padding:13px}}
+@media(max-height:500px) and (orientation:landscape){#menu .low{grid-template-columns:repeat(3,1fr)}#menu .low>#tilt,#menu .low>#touch,#menu .low>#install{grid-column:auto;font-size:14px}}
+</style>
 <div class="ui sheet" id="howto" hidden style="z-index:5"><div>
   <h2 style="font-size:23px">ホーム画面に追加</h2>
-  <ol class="note" id="hios" style="font-size:16px;padding-left:1.4em"><li>Safariでこのページを開く</li><li>共有ボタン（四角から上向きの矢印）を押す</li><li>「ホーム画面に追加」を選ぶ</li></ol>
+  <p class="note" id="hin" style="font-size:16px;background:#ffd23f;border-radius:12px;padding:10px">いまは別のアプリの中で開いています。先にSafariかChromeでこのページを開き直してください。</p>
+  <ol class="note" id="hios" style="font-size:16px;padding-left:1.4em"><li>Safariでこのページを開く</li><li>画面の下の「…」を押して「共有」を選ぶ（「…」がなければ、四角から上向きの矢印のボタン）</li><li>出てきた一覧を下へ動かす。見つからなければ「その他」も開く</li><li>「ホーム画面に追加」を押して「追加」</li></ol>
   <ol class="note" id="hand" style="font-size:16px;padding-left:1.4em"><li>Chromeでこのページを開く</li><li>右上のメニュー（点が3つ）を押す</li><li>「ホーム画面に追加」または「アプリをインストール」を選ぶ</li></ol>
   <p class="note">追加したアイコンから一度開いておくと、電波がなくても遊べます。</p>
   <button class="go" id="howclose">わかった</button>
@@ -128,6 +135,6 @@ button.go{background:var(--hot);color:#fff;font-size:21px;min-height:60px;box-sh
 <script src="three.min.js"></script>
 <script src="levels.js"></script>
 <script src="game.js"></script>
-<script>window.APP_VERSION="2026.12.23-d3f55"</script>
+<script>window.APP_VERSION="2026.12.23-41523"</script>
 <script src="pwa.js"></script>
 </body></html>
