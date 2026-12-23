@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>コロコロ天空コース</title>
+<meta name="claude:search" content="スマホを傾けてボールを転がし、空に浮かぶコースをゴールまで進む3Dゲーム。指のスワイプやキーボードでも遊べる。全15ステージで、空高く射ち出される大ジャンプ台、うねる坂、急降下、らせん、半円チューブ、ジャンプ台、トランポリン、ハンマー、回転バー、動く床、崩れる床があり、同じ場所で失敗が続くと手助けを選べる。コインでボールの見た目を増やせる。Going Balls風のボール転がし、marble tilt ball rolling game。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light;--ink:#17324d;--hot:#ff4f38;--sun:#ffd23f;--paper:#fff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#8fd6ff;color:var(--ink);font:500 16px/1.5 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+h1,h2,button,.num{font-family:"Mochiy Pop One","Hiragino Maru Gothic ProN",sans-serif;font-weight:400}
+[hidden]{display:none!important}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{min-height:48px;border:0;border-radius:16px;padding:8px 18px;font-size:17px;color:var(--ink);background:var(--paper);box-shadow:0 4px 0 #17324d38;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #17324d38}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.go{background:var(--hot);color:#fff;font-size:21px;min-height:60px;box-shadow:0 5px 0 #b52a18}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="c"></canvas>
+<style>
+.ui{position:fixed;inset:0;pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.ui button{pointer-events:auto}
+#hud .top{display:flex;gap:10px;align-items:center;max-width:620px;margin:auto}
+#hud .bar{flex:1;height:16px;border-radius:9px;background:#ffffffa8;padding:3px}
+#hud .bar i{display:block;height:100%;width:0;min-width:10px;border-radius:9px;background:var(--hot)}
+#hud .coin{background:#fff;border-radius:14px;padding:6px 12px;font-size:16px;display:flex;gap:7px;align-items:center}
+.disc{width:17px;height:17px;border-radius:50%;background:var(--sun);border:3px solid #e79a00;display:inline-block;flex:none}
+#pause{width:48px;padding:0;display:grid;place-items:center}
+#pause::before{content:"";width:14px;height:18px;border:solid var(--ink);border-width:0 5px}
+#msg{position:absolute;left:16px;right:16px;top:20%;text-align:center;font:400 30px/1.3 "Mochiy Pop One",sans-serif;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
+#msg small{display:block;font-size:17px;-webkit-text-stroke-width:5px}
+#level{position:absolute;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));width:74px;height:74px;margin-left:-37px;border-radius:50%;background:#ffffff70;border:3px solid #fff}
+#level::before{content:"";position:absolute;inset:22px;border-radius:50%;border:2px solid #17324d66}
+#level i{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;border-radius:50%;background:var(--hot)}
+</style>
+<div class="ui" id="hud" hidden>
+  <div class="top"><button id="pause" aria-label="ポーズ"></button><div class="bar"><i id="prog"></i></div><div class="coin num"><span class="disc"></span><span id="coins">0</span></div></div>
+  <div id="msg" role="status"></div><div id="level"><i id="dot"></i></div>
+</div>
+<style>
+#menu{display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center}
+#menu h1{margin:14px 0 0;font-size:clamp(34px,10.5vw,58px);line-height:1.08;color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill}
+#menu .low{width:100%;max-width:440px;display:grid;gap:12px;background:#fffffff0;border-radius:26px;padding:16px;pointer-events:auto}
+#stages{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#stages button{padding:3px 0;min-height:44px;font-size:19px;background:#e3f1fa;box-shadow:none;line-height:1.1}
+#stages button[aria-pressed=true]{background:var(--sun)}
+#stages button:disabled{opacity:.4}
+.stars{display:block;font-size:13px;letter-spacing:-1px;color:#c5d3de}.stars b{color:#e58a00;font-weight:400}
+#sname{margin:0;font-size:19px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#skins{display:flex;justify-content:space-between;gap:6px}
+#skins button{width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;box-shadow:none;background:#e3f1fa;position:relative;flex:none}
+#skins canvas{width:36px;height:36px;border-radius:50%;display:block;margin:auto}
+#skins button[aria-pressed=true]{outline:4px solid var(--hot)}
+#skins .lock canvas{opacity:.35}
+#skins span{position:absolute;inset:auto 0 -3px;font-size:13px;line-height:1.2;color:var(--ink);background:var(--sun);border-radius:8px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.note{margin:0;font-size:14px;line-height:1.5;text-align:left}
+.sheet{display:grid;place-items:center;background:#17324d80}
+.sheet>div{pointer-events:auto;width:100%;max-width:360px;background:#fff;border-radius:26px;padding:22px 20px;display:grid;gap:12px;text-align:center}
+.sheet h2{margin:0;font-size:28px;line-height:1.2}
+.sheet .stars{font-size:48px;letter-spacing:4px;line-height:1}
+.sheet button:not(.go){background:#e3f1fa;box-shadow:none}
+.seg button[aria-pressed=true]{background:var(--sun)!important}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.list{margin:0;padding:0;list-style:none;text-align:left;display:grid;gap:4px}.list li{display:flex;justify-content:space-between;gap:8px}
+</style>
+<style>
+.seg button{padding:8px 2px;white-space:nowrap;font-size:16px}
+.sheet>div{max-height:100%;overflow-y:auto}
+#share{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;pointer-events:auto}
+@media(max-width:380px){#skins button{width:43px;height:43px;min-height:43px}}
+@media(max-height:500px) and (orientation:landscape){
+#menu{flex-direction:row;gap:20px}#menu h1{flex:1;font-size:clamp(30px,6vw,48px);align-self:flex-start}
+#menu .low{max-width:400px;gap:9px;padding:14px;grid-template-columns:1fr 1fr}#stages{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}#menu .low>*{grid-column:1/-1}#menu .low>button{grid-column:auto;min-height:54px;font-size:16px;padding:6px}#share{right:auto;left:12px;top:auto;bottom:12px}}
+</style>
+<div class="ui" id="menu">
+  <claude-share id="share"></claude-share>
+  <h1>コロコロ<br>天空コース</h1>
+  <div class="low">
+    <h2 id="sname"><span id="stname">読み込み中</span><span class="coin num" style="display:flex;gap:6px;align-items:center"><span class="disc"></span><span id="bank">0</span></span></h2>
+    <div id="stages"></div>
+    <div id="skins"></div>
+    <button class="go" id="tilt">傾けてスタート</button>
+    <button id="touch">指でスタート</button>
+    <p class="note" id="note" hidden></p>
+  </div>
+</div>
+<div class="ui sheet" id="psheet" hidden><div>
+  <h2>ひと休み</h2>
+  <button class="go" id="resume">つづける</button>
+  <div id="tiltset"><p class="note" style="margin-bottom:8px">傾きの感度（つづけると、持っている角度が基準になります）</p><div class="seg" id="sens"><button data-v="26">ひかえめ</button><button data-v="19">ふつう</button><button data-v="13">敏感</button></div></div>
+  <div><p class="note" style="margin-bottom:8px">おたすけモード（落ちなくなり、しかけがゆっくり動きます）</p><div class="seg" id="help"><button data-h="off">使わない</button><button data-h="ask">3回で聞く</button><button data-h="on">いつも</button></div></div>
+  <div class="row"><button id="retry">最初から</button><button id="home">メニュー</button></div>
+  <button id="mute">音を消す</button>
+</div></div>
+<div class="ui sheet" id="ask" hidden><div>
+  <h2>むずかしい ところだね</h2><p class="note" style="font-size:17px;text-align:center">どうやって すすむ？</p>
+  <button class="go" id="yes">おたすけモードで いく</button>
+  <p class="note" style="text-align:center">あわが ボールを まもって、<br>しかけも ゆっくりになるよ</p>
+  <button id="skip">つぎの はたまで とばす</button>
+  <button id="no">このまま がんばる</button>
+</div></div>
+<div class="ui sheet" id="win" hidden><div>
+  <h2>ゴール！</h2><div class="stars" id="wstars"></div>
+  <ul class="list" id="wlist"></ul>
+  <button class="go" id="next">つぎのステージ</button>
+  <div class="row"><button id="again">もう一度</button><button id="home2">メニュー</button></div>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body></html>
