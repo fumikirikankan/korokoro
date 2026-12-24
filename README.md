@@ -8,7 +8,7 @@
 - `docs/` 公開されるファイル（`build.py` が自動で作るので直接編集しない）
 - `src/game/` ゲーム本体（`levels.js` がコースの設計図）
 - `src/app/` ホーム画面への追加、オフライン、自動更新
-- `tests/app_test.py` オフラインと更新の動作確認
+- `tests/app_test.py` オフラインと更新、`tests/sound_test.py` 音、`tests/play_test.py` 全ステージの自動プレイ
 
 更新の手順: `src/` を直す → `python3 build.py` → `python3 tests/app_test.py` → コミットして push
 

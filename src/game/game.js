@@ -59,7 +59,17 @@ function buildPath(def){
     }
   }
   put({w:6,gap:0,bk:0,u:0,rail:0,mov:null,seg:def.track.at(-1)});
-  return {p,objs,goal:(p.length-1)*STEP-5};
+  const goal=(p.length-1)*STEP-5;
+  // ロケットを、平らで何もない場所に点在させる
+  const flat=s=>{for(let i=Math.round((s-3)/STEP);i<=(s+3)/STEP;i++){const a=p[i];if(!a||a.gap||a.tramp||a.mov||a.crumb||a.u||a.seg.lin||a.seg.kick||Math.abs(p[i+1].y-a.y)>STEP*.4)return false}
+    for(let i=Math.round((s-16)/STEP);i<s/STEP;i++)if(p[i]?.gap)return false; // ジャンプの着地で飛び越えない位置に置く
+    return !objs.some(o=>Math.abs(o.s-s)<(o.k==='c'?1.2:o.k==='rocket'?60:3.5))};
+  const n=Math.max(1,Math.round(goal/160));
+  for(let i=0;i<n;i++){const c=goal*(i+.22)/n;for(let j=0;j<120;j++){const s=c+(j%2?-1:1)*Math.ceil(j/2)*STEP;if(s<13||s>goal-75||!flat(s))continue;
+    const w=p[Math.round(s/STEP)].w;objs.push({k:'rocket',s,d:(i%2?-1:1)*Math.max(0,w/2-1.9)});break}}
+  // 真上に別の道が重なる場所（らせん）では低く飛ぶため、頭上の高さを調べておく
+  p.forEach((a,i)=>{a.roof=1e9;for(let j=0;j<p.length;j+=2){const b=p[j];if(Math.abs(i-j)>16&&b.y>a.y+3&&b.y<a.roof&&Math.hypot(a.x-b.x,a.z-b.z)<b.w/2+4)a.roof=b.y}});
+  return {p,objs,goal};
 }
 const at=(s)=>{const p=L.p,f=clamp(s/STEP,0,p.length-1.001),i=f|0,e=f-i,a=p[i],b=p[i+1];
   return {i,x:a.x+(b.x-a.x)*e,y:a.y+(b.y-a.y)*e,z:a.z+(b.z-a.z)*e,h:a.h+(b.h-a.h)*e,slope:(b.y-a.y)/STEP,bk:a.bk+(b.bk-a.bk)*e,u:a.u+(b.u-a.u)*e,a}};
@@ -83,6 +93,14 @@ function ribbon(def,i0,i1){ // i0..i1 の区間を1枚の帯メッシュにす�
   const g=new THREE.BufferGeometry();for(const [n,a] of[['position',P],['color',C],['normal',N]])g.setAttribute(n,new THREE.Float32BufferAttribute(a,3));
   return mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}),1);
 }
+function rocketModel(){ // 進行方向（-z）を向いたロケット
+  const g=new THREE.Group(),red=mat('#ff4f38'),wh=mat('#ffffff'),X=x=>x.rotateX(-Math.PI/2);
+  const body=mesh(X(new THREE.CylinderGeometry(.42,.42,1.5,22)),wh),nose=mesh(X(new THREE.SphereGeometry(.42,22,12,0,Math.PI*2,0,Math.PI/2).scale(1,1.9,1)),red),band=mesh(X(new THREE.CylinderGeometry(.435,.435,.22,22)),mat('#ffd23f')),tail=mesh(X(new THREE.CylinderGeometry(.42,.27,.35,22)),red),noz=mesh(X(new THREE.CylinderGeometry(.2,.32,.24,18)),mat('#2b4a68'));
+  nose.position.z=-.75;band.position.z=-.3;tail.position.z=.92;noz.position.z=1.18;g.add(body,nose,band,tail,noz);
+  const f=new THREE.Shape();f.moveTo(0,0);f.lineTo(.62,.35);f.lineTo(.62,.85);f.lineTo(0,.62);const fg=new THREE.ExtrudeGeometry(f,{depth:.09,bevelEnabled:false}).translate(0,0,-.045).rotateX(Math.PI/2);
+  for(let i=0;i<3;i++){const h=new THREE.Group(),m=mesh(fg,red);m.position.set(.38,0,.3);h.add(m);h.rotation.z=i*Math.PI*2/3-Math.PI/6;g.add(h)}
+  const fl=new THREE.Group();for(const [c,w,l] of[['#ff8a1f',.3,1.7],['#ffe14a',.18,1.05]]){const m=new THREE.Mesh(new THREE.ConeGeometry(w,l,16).rotateX(Math.PI/2).translate(0,0,l/2),new THREE.MeshBasicMaterial({color:c}));fl.add(m)}
+  fl.position.z=1.25;fl.visible=false;g.add(fl);g.flame=fl;return g}
 function trampoline(def,i0,i1){ // 白い枠と、はねると沈む青いマット
   const a=L.p[i0],b=L.p[i1],w=a.w,len=(i1-i0)*STEP,o=new THREE.Group(),g=new THREE.Group(),fr=mat(def.col[3]),wh=mat('#ffffff'),T2=.34;
   g.position.set((a.x+b.x)/2,a.y,(a.z+b.z)/2);g.rotation.y=-a.h;o.add(g);
@@ -115,6 +133,7 @@ function build(n){
       const top=mesh(new THREE.CylinderGeometry(.18,.18,W*2+.3,10).rotateZ(Math.PI/2),ink);top.position.y=H;const arm=new THREE.Group();arm.position.y=H;
       const rod=mesh(new THREE.CylinderGeometry(.07,.07,H-1,8),steel);rod.position.y=-(H-1)/2;const b=mesh(new THREE.SphereGeometry(.85,22,16),hot);b.position.y=-(H-1);arm.add(rod,b);g.add(top,arm);o.arm=arm;place(g,o.s,0)}
     else if(o.k==='boost'){const q=at(o.s);const m=mesh(new THREE.BoxGeometry(2.6,.06,2.6),mat('#17324d'),0);m.position.y=.03;g.add(m);for(let i=0;i<3;i++){const sh=new THREE.Shape();sh.moveTo(-1,-.3);sh.lineTo(0,.35);sh.lineTo(1,-.3);sh.lineTo(1,0);sh.lineTo(0,.65);sh.lineTo(-1,0);const v=new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#ffe14a'}));v.position.set(0,.08,.8-i*.75);g.add(v)}place(g,o.s,o.d)}
+    else if(o.k==='rocket'){const m=rocketModel();m.scale.setScalar(.8);m.rotation.x=.5;o.m=m;const h=new THREE.Mesh(new THREE.TorusGeometry(1.25,.09,10,40).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:'#ffffff'}));h.position.y=-1.15;g.add(m,h);place(g,o.s,o.d,1.3)}
     else if(o.k==='ring'){o.m=mat('#ffd23f',{emissive:'#9a5b00'});g.add(mesh(new THREE.TorusGeometry(2,.2,12,40),o.m));place(g,o.s,0,o.y+R)}
     else if(o.k==='launch'){const q=at(o.s),W=q.a.w-.5,m=mesh(new THREE.BoxGeometry(W,.08,2.6),hot,0);m.position.y=.06;g.add(m);
       for(let k=-1;k<=1;k++)for(let i=0;i<2;i++){const sh=new THREE.Shape();sh.moveTo(-.6,-.2);sh.lineTo(0,.4);sh.lineTo(.6,-.2);sh.lineTo(.6,.15);sh.lineTo(0,.75);sh.lineTo(-.6,.15);const v=new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#ffffff'}));v.position.set(k*W/3.2,.13,.7-i*1.05);g.add(v)}
@@ -157,7 +176,7 @@ for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,audi
 addEventListener('pageshow',e=>{if(e.persisted)stale=true});
 function watchAudio(n){if(!ac||document.hidden)return;if(ac.currentTime!==acT){acT=ac.currentTime;acN=n}else if(n-acN>1500){stale=true;acN=n;wake()}}
 function beep(f,to,t=.12,type='sine',v=.18,del=0){if(!ac||save.mute)return;wake();const n=ac.currentTime+del,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+t);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+t)}
-const sfx={coin(){beep(990,990,.07,'square',.06);beep(1320,1320,.16,'square',.06,.07)},bump(v){beep(170,60,.14,'triangle',clamp(v*.05,.08,.4))},fall(){beep(520,90,.6,'sine',.2)},ring(){[880,1175,1568].forEach((f,i)=>beep(f,f,.12,'triangle',.18,i*.05))},launch(){beep(140,1100,.55,'sawtooth',.1);beep(90,500,.5,'sine',.3)},lift(){beep(300,760,.5,'sine',.16);beep(450,1140,.5,'sine',.08,.08)},land(){beep(130,40,.3,'triangle',.45)},tramp(){beep(180,720,.28,'sine',.3)},crack(){beep(240,120,.1,'square',.07)},boost(){beep(260,900,.3,'sawtooth',.07)},check(){beep(660,660,.1,'triangle',.2);beep(880,880,.2,'triangle',.2,.1)},goal(){[523,659,784,1047].forEach((f,i)=>beep(f,f,.25,'triangle',.22,i*.12))}};
+const sfx={coin(){beep(990,990,.07,'square',.06);beep(1320,1320,.16,'square',.06,.07)},bump(v){beep(170,60,.14,'triangle',clamp(v*.05,.08,.4))},fall(){beep(520,90,.6,'sine',.2)},pick(){[523,784,1047,1319].forEach((f,i)=>beep(f,f,.1,'square',.07,i*.07))},ring(){[880,1175,1568].forEach((f,i)=>beep(f,f,.12,'triangle',.18,i*.05))},launch(){beep(140,1100,.55,'sawtooth',.1);beep(90,500,.5,'sine',.3)},lift(){beep(300,760,.5,'sine',.16);beep(450,1140,.5,'sine',.08,.08)},land(){beep(130,40,.3,'triangle',.45)},tramp(){beep(180,720,.28,'sine',.3)},crack(){beep(240,120,.1,'square',.07)},boost(){beep(260,900,.3,'sawtooth',.07)},check(){beep(660,660,.1,'triangle',.2);beep(880,880,.2,'triangle',.2,.1)},goal(){[523,659,784,1047].forEach((f,i)=>beep(f,f,.25,'triangle',.22,i*.12))}};
 const buzz=t=>{try{navigator.vibrate?.(t)}catch(e){}};
 // ---------- 操作（傾き・指・キー） ----------
 let mode='touch',tiltSeen=0,raw=null,zero=null,drag=null;const keys={},inp={x:0,y:0};
@@ -186,6 +205,7 @@ function locate(){let best=1e9,bs=S;const c=Math.round(S/STEP),p=L.p;for(let i=M
 // ---------- おたすけ ----------
 // 同じ区間で3回落ちたら、手助けするかを聞く。回数は「最初から」でも引き継ぐ
 const ASK=3,fails={},fkey=()=>L.n+':'+Math.round(run.check);
+const rk3=rocketModel(),rkOut={t:9,v:new V3()};rk3.visible=false;scene.add(rk3);
 const bubble=new THREE.Mesh(new THREE.SphereGeometry(.82,28,20),new THREE.MeshPhongMaterial({color:'#bff3ff',transparent:true,opacity:.34,shininess:120,specular:'#ffffff',depthWrite:false}));bubble.visible=false;scene.add(bubble);
 function setAssist(v){run.assist=v?1:0;if(v)L.crumbs.forEach(c=>c.t=-1)}
 function rescue(d){ // 落ちたボールを泡で持ち上げ、同じ場所か穴の向こう側へ運ぶ
@@ -195,11 +215,38 @@ function rescue(d){ // 落ちたボールを泡で持ち上げ、同じ場所か
 function carry(dt){const c=run.res;c.t=Math.min(1,c.t+dt/c.dur);const e=c.t*c.t*(3-2*c.t),u=1-(1-c.t)**3;S=c.s0+(c.s1-c.s0)*e;
   const q=at(S),z=at(c.s1),o=z.a.mov?moff(z.a.mov):0,d=c.d0*(1-e)+o*e,x=P.x,zz=P.z;P.set(q.x+Math.cos(q.h)*d,c.y0+(z.y+rise(z,o)+R+.25-c.y0)*u+Math.sin(Math.PI*c.t)*2.6,q.z+Math.sin(q.h)*d);
   Vv.set((P.x-x)/dt*.4,0,(P.z-zz)/dt*.4);if(c.t>=1){Vv.set(0,0,0);run.res=null}}
+// ---------- ロケット ----------
+const CHARGE=35,FLY=5,CRUISE=14; // 満タンまでに走る距離(m)、飛ぶ秒数、飛ぶ速さ
+function grab(o){o.dead=1;o.g.visible=false;sfx.pick();buzz([20,30,20]);if(run.rk){if(!run.rk.on)run.rk.f=Math.min(1,run.rk.f+.5);say('ねんりょう アップ！',1.1);return}
+  run.rk={f:0,on:0,t:0,H:0,land:0};rkOut.t=9;say('ロケット ゲット！',1.6,'はしって ねんりょうを ためよう')}
+function charge(m){const r=run.rk;if(r.f<1)r.f=Math.min(1,r.f+m/CHARGE);if(r.f>=1&&S<L.goal-34){r.on=1;r.t=0;r.land=0;r.H=0;run.hop=run.fly=0;ground=false;Vv.y=5;say('はっしゃ！',1);sfx.launch();buzz([40,30,60])}}
+function landable(){ // これから降りる先に、穴や動く床、しかけがないか
+  const far=run.rk.t<FLY?20:13; // 5秒を過ぎたら、短い足場にも素早く降りる
+  for(let x=2;x<=far;x+=STEP){const a=at(S+x).a;if(a.gap||a.tramp||a.mov||a.crumb)return false}
+  return run.rk.t>FLY+1.5||!L.objs.some(o=>['push','spin','pend','post'].includes(o.k)&&o.s>S+3&&o.s<S+far+2)}
+function flyStep(dt){const r=run.rk,play=state==='play';r.t+=dt;if(play)run.time+=dt;ground=false;run.was=false;
+  const h0=at(S).h;S=locate();const q=at(S),dh=q.h-h0,c=Math.cos(dh),e=Math.sin(dh),x0=Vv.x;Vv.x=x0*c-Vv.z*e;Vv.z=x0*e+Vv.z*c; // コースに沿って自動で曲がる
+  const sn=Math.sin(q.h),cs=Math.cos(q.h),hw=q.a.w/2,near=S>L.goal-24;let d=(P.x-q.x)*cs+(P.z-q.z)*sn,vs=Vv.x*sn-Vv.z*cs,vd=Vv.x*cs+Vv.z*sn;
+  if(!r.land&&(near||(r.t>FLY-.8&&landable())))r.land=r.t<FLY?1:1.6;
+  const want=S>L.goal+1?0:near?5:r.land?8/r.land:CRUISE+(play?inp.y*3.5:0);vs+=(want-vs)*(1-Math.exp(-dt*(S>L.goal?5:r.land?2.2*r.land:2.2)));
+  const lim=r.land?Math.max(.3,hw-1.1):hw+2.5;vd+=(play?inp.x:0)*24*dt;if(Math.abs(d)>lim)vd-=(d-Math.sign(d)*lim)*(r.land?16:9)*dt;if(r.land||run.assist)vd-=d*3*dt;vd*=Math.exp(-dt*2.6);
+  const solid=!q.a.gap&&!q.a.mov&&!q.a.tramp&&!q.a.crumb,floor=q.y+rise(q,clamp(d,-hw,hw)),max=Math.min(7,Math.max(2.8,q.a.roof-q.y-8));
+  if(r.land){r.H=Math.max(solid?0:2.5,Math.min(r.H,max)-(solid?6.5*r.land*dt:0))}else r.H+=(max-r.H)*(1-Math.exp(-dt*2.4));
+  const base=r.land?floor:Math.max(floor,at(S+3).y,at(S+6).y),vy=clamp(q.slope*vs+(base+R+r.H-P.y)*3.2,-16,14);Vv.y+=(vy-Vv.y)*(1-Math.exp(-dt*7));
+  Vv.x=sn*vs+cs*vd;Vv.z=-cs*vs+sn*vd;P.addScaledVector(Vv,dt);if(solid&&Math.abs(d)<hw&&P.y<floor+R)P.y=floor+R;
+  for(const o of L.objs){if(o.dead||o.got||Math.abs(o.s-S)>3)continue; // 下にあるコイン・輪・旗も取れる
+    if(o.k==='c'&&Math.abs(o.d-d)<7){o.got=.001;run.coins++;sfx.coin()}
+    else if(o.k==='ring'&&!o.on){o.on=.001;run.coins+=3;sfx.ring()}
+    else if(o.k==='check'&&!o.on&&S>o.s)passFlag(o)}
+  if(r.land&&solid&&Math.abs(d)<hw-.1&&r.H<=0&&P.y<floor+R+.35){run.rk=null;Vv.y=Math.min(0,q.slope*vs);rkOut.t=0;rkOut.v.set(sn*10,9,-cs*10);sfx.bump(3);if(play)say('ちゃくち！',.9)}
+  if(play&&S>=L.goal)won()}
+function passFlag(o){o.on=1;delete fails[fkey()];run.check=o.s;o.flags.forEach(f=>f.material.color.set('#ff4f38'));sfx.check();say('チェックポイント',1)}
 function step(dt){
   const rate=run.assist?.45:1,dT=dt*rate;
   T+=dT;for(const c of L.crumbs.values())if(c.t>=0&&!run.assist)c.t+=dt;for(const c of L.tramps.values())c.t+=dt;
   if(freeze>0){freeze-=dt;return}
   if(run.res){carry(dt);run.time+=dt;return}
+  if(run.rk?.on){flyStep(dt);return}
   const h0=at(S).h;S=locate();let q=at(S);const sn=Math.sin(q.h),cs=Math.cos(q.h);
   { // カーブではボールの向きを少しだけコースに合わせる
     const dh=(q.h-h0)*.55,c=Math.cos(dh),s=Math.sin(dh),x=Vv.x;if(ground){Vv.x=x*c-Vv.z*s;Vv.z=x*s+Vv.z*c}}
@@ -215,11 +262,12 @@ function step(dt){
     if(!a.gap&&P.y>q.y+rise(q,d)-.4&&Math.abs(x)>lim){d-=Math.sign(x)*Math.min(Math.abs(x)-lim,9*dt);if(vd*x>0)vd*=-.2}}
   if(a.rail&&P.y>q.y-.3&&P.y<q.y+1.3&&Math.abs(d)<hw+.4){const lim=hw-.22-R;if(Math.abs(d)>lim){d=Math.sign(d)*lim;if(vd*d>0){if(Math.abs(vd)>3)sfx.bump(Math.abs(vd)*.5);vd*=-.35}}}
   // しかけ
-  for(const o of L.objs){if(o.dead||Math.abs(o.s-S)>4)continue;const ds=S-o.s,oq=at(o.s),y=P.y-oq.y-rise(oq,o.d||0);
+  for(const o of L.objs){if(o.dead||o.got||Math.abs(o.s-S)>4)continue;const ds=S-o.s,oq=at(o.s),y=P.y-oq.y-rise(oq,o.d||0);
     let ns=0,nd=0,pen=0,ovs=0,ovd=0;
     const circ=(cs,cd,r)=>{const x=S-cs,z=d-cd,l=Math.hypot(x,z)||1e-4;if(l<r+R){ns=x/l;nd=z/l;pen=r+R-l}};
     if(o.k==='c'){if(ds*ds+(d-o.d)**2<1.1&&Math.abs(y-.7)<1.3){o.dead=1;o.g.visible=false;run.coins++;sfx.coin();buzz(10)}continue}
-    if(o.k==='check'){if(ds>0&&!o.on&&ground){o.on=1;delete fails[fkey()];run.check=o.s;o.flags.forEach(f=>f.material.color.set('#ff4f38'));sfx.check();say('チェックポイント',1)}continue}
+    if(o.k==='check'){if(ds>0&&!o.on&&ground)passFlag(o);continue}
+    if(o.k==='rocket'){if(ds*ds+(d-o.d)**2<(run.assist?5:1.9)&&Math.abs(y-.7)<1.8)grab(o);continue}
     if(o.k==='ring'){if(!o.on&&Math.abs(ds)<.6&&Math.abs(d)<2.3&&Math.abs(y-R-o.y)<2.4){o.on=.001;run.coins+=3;sfx.ring();buzz(20)}continue}
     if(o.k==='launch'){if(ground&&Math.abs(ds)<1.4){vs=o.v;if(!run.fly){run.fly=1;run.from=o.s+1.3;sfx.launch();buzz(40)}}continue}
     if(o.k==='boost'){if(ground&&Math.abs(ds)<1.5&&Math.abs(d-o.d)<1.5){if(!o.hot)sfx.boost();o.hot=1;vs=Math.max(vs,14.5)}else o.hot=0;continue}
@@ -242,7 +290,7 @@ function step(dt){
   else   if(inside&&P.y<=top+(run.was?.05:0)&&P.y>top-.75){const vf=g.slope*vs+(g.bk+2*g.u*dn)*vd,imp=vf-Vv.y;P.y=top;ground=true;
     if(run.fly&&S>run.from+3){run.fly=0;shake=1;sfx.land();buzz(50);say(`${Math.round(S-run.from)}m ジャンプ！`,1.3)}
     if(g.a.tramp){Vv.y=g.a.tramp;ground=false;run.hop=1;L.tramps.get(g.a.seg).t=0;sfx.tramp();buzz(15)}else if(run.hop=0,g.a.crumb&&L.crumbs.get(g.a.seg).t<0&&(L.crumbs.get(g.a.seg).t=0,sfx.crack()),imp>5){Vv.y=vf+imp*.25;sfx.bump(imp*.6);ground=false}else Vv.y=Math.max(Vv.y,vf)}
-  run.was=ground;
+  run.was=ground;if(ground&&run.rk&&state==='play')charge(Math.hypot(vs,vd)*dt);
   if(run.assist&&state==='play'&&P.y<g.y+rise(g,clamp(dn,-g.a.w/2,g.a.w/2))-2.2)rescue(dn);
   else if(P.y<g.y-9){fell()}
   if(state==='play'){run.time+=dt;if(S>=L.goal&&P.y>g.y-.5)won()}
@@ -303,12 +351,18 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();st
 // ---------- カメラと毎フレームの描画 ----------
 const camP=new V3(),look=new V3(),Q=new THREE.Quaternion(),ax=new V3();let lookY=0,camY=0,aimY=0,fov=0,shake=0,back=0;const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function snap(){yaw=at(S+3).h;lookY=at(S).y;fov=0;camera(1)}
-function camera(k){const q=at(S+3.5);yaw+=(q.h-yaw)*k;lookY+=(Math.max(P.y-R,at(S).y-3)-lookY)*k*(run?.hop?.45:1);const wide=innerWidth>innerHeight,D=(wide?8:8.6)+(back+=((run?.fly?3.2:0)-back)*k*.7),H=wide?4.4:5.6;
+function camera(k){const q=at(S+3.5);yaw+=(q.h-yaw)*k;lookY+=(Math.max(P.y-R,at(S).y-3)-lookY)*k*(run?.hop?.45:1);const wide=innerWidth>innerHeight,D=(wide?8:8.6)+(back+=((run?.fly?3.2:run?.rk?.on?3.6:0)-back)*k*.7),H=wide?4.4:5.6;
   const kk=k===1?1:Math.min(1,k*1.6);camY+=(Math.max(lookY+H,at(S-D).y+3.4)-camY)*kk;aimY+=(clamp(at(S+5).y,lookY-6,lookY+4)+.6-aimY)*k;
   const f=(innerWidth<innerHeight?64:52)+clamp(Math.hypot(Vv.x,Vv.z)-9,0,10)*1.5;fov=fov&&k<1?fov+(f-fov)*k*.6:f;if(Math.abs(cam.fov-fov)>.05){cam.fov=fov;cam.updateProjectionMatrix()}
   if(state==='menu'){const a=T*.12+.5;cam.position.set(P.x+Math.sin(a)*3.6,P.y+1.5,P.z+Math.cos(a)*3.6);cam.up.set(0,1,0);cam.lookAt(P.x,P.y-(wide?0:.55),P.z);return}
   const s=Math.sin(yaw),c=Math.cos(yaw);camP.set(P.x-s*D,camY,P.z+c*D);cam.position.copy(camP);if(shake>.02&&!calm){cam.position.y+=Math.sin(T*70)*.28*shake;shake*=.9}look.set(P.x+s*4.5,aimY,P.z-c*4.5);const r=inp.x*.045;cam.up.set(c*r,1,s*r);cam.lookAt(look)}
-let camSm=0;
+function drawRocket(dt){const r=run.rk,play=state!=='menu';if(rkOut.t<1.4&&state!=='pause')rkOut.t+=dt;rk3.visible=play&&(!!r||rkOut.t<1.4);if(!rk3.visible)return;
+  const h=at(S+1).h,sn=Math.sin(h),cs=Math.cos(h),fl=rk3.flame,j=.85+Math.random()*.3;rk3.rotation.order='YXZ';
+  if(!r){rkOut.v.y+=16*dt;rk3.position.addScaledVector(rkOut.v,dt);rk3.rotation.x+=(1.2-rk3.rotation.x)*dt*4;fl.visible=true;fl.scale.set(j,j,j);return} // 着地後、ロケットだけ飛んでいく
+  const k=clamp(r.on?r.t*4:0,0,1),up=clamp(Vv.y*.045,-.4,.55),z=.5+k*.75; // 背中 → 足元へ
+  rk3.scale.setScalar(z);rk3.rotation.set(.55*(1-k)+up*k,-h,-inp.x*.45*k);
+  rk3.position.set(P.x-sn*.62*(1-k),P.y+.52*(1-k)-(R+.5)*k,P.z+cs*.62*(1-k));
+  fl.visible=!!r.on||r.f>.55;const p=r.on?(r.land?.6:1.1):(r.f-.5)*.7;fl.scale.set(p*j,p*j,p*j*1.1)}
 function draw(dt){
   if(state==='menu')T+=dt;
   for(const m of L.movers||[]){const o=moff(m.mov);m.m.position.set(Math.cos(m.h)*o,0,Math.sin(m.h)*o)}
@@ -316,21 +370,24 @@ function draw(dt){
   L.tramps.forEach(c=>{c.m.position.y=c.t<1.2?-.3*Math.exp(-c.t*4)*Math.cos(c.t*20):0});
   {const q=at(S),d=(P.x-q.x)*Math.cos(q.h)+(P.z-q.z)*Math.sin(q.h),o=q.a.mov?moff(q.a.mov):0,my=q.y+rise(q,d);mark.visible=state!=='menu'&&!ground&&P.y-R-my>.25&&!q.a.gap&&Math.abs(d-o)<q.a.w/2;if(mark.visible)mark.position.set(P.x,my+.05,P.z)}
   { // 飛んでいる間と高速時の残像
-    const on=state==='play'&&(run.fly||Math.hypot(Vv.x,Vv.z)>15);if(state!=='pause'){tp.unshift({x:P.x,y:P.y,z:P.z,on});tp.length=Math.min(tp.length,24)}
+    const on=state==='play'&&(run.fly||run.rk?.on||Math.hypot(Vv.x,Vv.z)>15);if(state!=='pause'){tp.unshift({x:P.x,y:P.y,z:P.z,on});tp.length=Math.min(tp.length,24)}
     const M=new THREE.Matrix4();for(let i=0;i<12;i++){const q=tp[i*2+1],z=q&&q.on&&state!=='menu'?.42*(1-i/12):0;M.makeScale(z,z,z);if(q)M.setPosition(q.x,q.y,q.z);trail.setMatrixAt(i,M)}trail.instanceMatrix.needsUpdate=true}
+  drawRocket(dt);
   for(const o of L.objs){if(o.dead)continue;
+    if(o.got){if(state!=='pause')o.got+=dt;o.g.position.lerp(P,1-Math.exp(-dt*14));if(o.got>.32)o.dead=1,o.g.visible=false;continue}
+    if(o.k==='rocket'){o.m.rotation.y=T*1.6;o.m.position.y=Math.sin(T*2.4)*.16;continue}
     if(o.k==='ring'){if(o.on){o.on+=dt;const z=1+o.on*2.5;o.g.scale.set(z,z,z);if(o.on>.35)o.dead=1,o.g.visible=false}else o.g.rotation.z=T}
     if(o.k==='c')o.g.rotation.y=T*2.6+o.s*.4;
     else if(o.k==='push')place(o.g,o.s,o.amp*Math.sin(T*o.sp+o.ph));
     else if(o.k==='spin')o.g.rotation.y=-at(o.s).h+T*o.sp;
     else if(o.k==='pend'){o.g.visible=S-o.s<1.6;o.arm.rotation.z=o.amp/5*Math.sin(T*o.sp+o.ph)}}
-  ball.position.copy(P);bubble.visible=!!run.assist&&state!=='menu';if(bubble.visible){const z=run.res?1.25:1+Math.sin(performance.now()/260)*.03;bubble.position.copy(P);bubble.scale.set(z,z,z)}const v=Math.hypot(Vv.x,Vv.z);if(v>.01&&freeze<=0&&state!=='menu'&&state!=='pause'){ax.set(-Vv.z,0,Vv.x).multiplyScalar(-1/v);Q.setFromAxisAngle(ax,v*dt/R);ball.quaternion.premultiply(Q)}
+  ball.position.copy(P);bubble.visible=!!run.assist&&state!=='menu';if(bubble.visible){const z=run.res?1.25:1+Math.sin(performance.now()/260)*.03;bubble.position.copy(P);bubble.scale.set(z,z,z)}const v=Math.hypot(Vv.x,Vv.z);if(v>.01&&freeze<=0&&state!=='menu'&&state!=='pause'&&!run.rk?.on){ax.set(-Vv.z,0,Vv.x).multiplyScalar(-1/v);Q.setFromAxisAngle(ax,v*dt/R);ball.quaternion.premultiply(Q)}
   camera(1-Math.exp(-dt*4.5));
   sun.target.position.copy(P);sun.position.set(P.x-9,P.y+24,P.z+7);
   if(conf.visible){const M=new THREE.Matrix4(),e=new V3(1,1,1),q=new THREE.Quaternion();cp.forEach((c,i)=>{c.v.y-=9*dt;c.v.multiplyScalar(Math.exp(-dt*.9));c.p.addScaledVector(c.v,dt);c.r.x+=dt*5;c.r.y+=dt*3;conf.setMatrixAt(i,M.compose(c.p,q.setFromEuler(c.r),e))});conf.instanceMatrix.needsUpdate=true}
   if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textContent=''}
-  if(!$('hud').hidden){$('prog').style.width=clamp(S/L.goal*100,0,100)+'%';$('coins').textContent=run.coins;$('dot').style.transform=`translate(${inp.x*25}px,${-inp.y*25}px)`}
-  if(roll&&ac){const on=ground&&state==='play'&&!save.mute;roll.gain.setTargetAtTime(on?clamp(v*.05,0,.6):0,ac.currentTime,.06);roll.f.frequency.setTargetAtTime(150+v*50,ac.currentTime,.08)}
+  if(!$('hud').hidden){$('prog').style.width=clamp(S/L.goal*100,0,100)+'%';$('coins').textContent=run.coins;const rk=run.rk;$('fuel').hidden=!rk;if(rk){const f=rk.on?clamp(1-rk.t/FLY,0,1):rk.f;$('fuelb').style.width=f*100+'%';$('fuel').className=rk.on?'on':'';$('fuelt').textContent=rk.on?(rk.land||rk.t>FLY?'もうすぐ ちゃくち':'ひこう中'):rk.f>=1?'まんタン':'はしって ためよう'}$('dot').style.transform=`translate(${inp.x*25}px,${-inp.y*25}px)`}
+  if(roll&&ac){const jet=run.rk?.on,on=(ground||jet)&&state==='play'&&!save.mute;roll.gain.setTargetAtTime(on?(jet?.85:clamp(v*.05,0,.6)):0,ac.currentTime,.06);roll.f.frequency.setTargetAtTime(jet?1500:150+v*50,ac.currentTime,.08)}
   gl.render(scene,cam)}
 let last=0,acc=0;
 function tick(dt){readInput();
