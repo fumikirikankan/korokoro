@@ -69,6 +69,7 @@ button.go{background:var(--hot);color:#fff;font-size:21px;min-height:60px;box-sh
 <style>
 .seg button{padding:8px 2px;white-space:nowrap;font-size:16px}
 .sheet>div{max-height:100%;overflow-y:auto}
+#snd{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;min-height:44px;font-size:13px;padding:4px 11px;border-radius:14px}#snd[aria-pressed=false]{background:#17324d;color:#fff}
 #share{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;pointer-events:auto}
 @media(max-width:380px){#skins button{width:43px;height:43px;min-height:43px}}
 @media(max-height:500px) and (orientation:landscape){
@@ -77,6 +78,7 @@ button.go{background:var(--hot);color:#fff;font-size:21px;min-height:60px;box-sh
 </style>
 <div class="ui" id="menu">
   <claude-share id="share"></claude-share>
+  <button id="snd" aria-label="音の切り替え"></button>
   <h1>コロコロ<br>天空コース</h1>
   <div class="low">
     <h2 id="sname"><span id="stname">読み込み中</span><span class="coin num" style="display:flex;gap:6px;align-items:center"><span class="disc"></span><span id="bank">0</span></span></h2>

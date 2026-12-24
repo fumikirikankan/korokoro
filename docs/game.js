@@ -144,10 +144,19 @@ const conf=new THREE.InstancedMesh(new THREE.PlaneGeometry(.22,.32),new THREE.Me
 const cp=[];for(let i=0;i<140;i++){cp.push({p:new V3(),v:new V3(),r:new THREE.Euler()});conf.setColorAt(i,new THREE.Color(['#ff4f38','#ffd23f','#1f93ee','#fff','#3cc8c0'][i%5]))}
 function burst(){const q=at(L.goal);conf.visible=true;cp.forEach((c,i)=>{const s=i%2?1:-1,d=s*2.7;c.p.set(q.x+Math.cos(q.h)*d,q.y+4,q.z+Math.sin(q.h)*d);c.v.set((Math.random()-.5)*8,5+Math.random()*8,(Math.random()-.5)*8);c.r.set(Math.random()*6,Math.random()*6,0)})}
 // ---------- 音 ----------
-let ac,roll;
-function audio(){if(ac){ac.resume?.();return}try{ac=new (window.AudioContext||webkitAudioContext)();const b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++)d[i]=l=l*.96+(Math.random()*2-1)*.12;
-  const s=ac.createBufferSource();s.buffer=b;s.loop=true;const f=ac.createBiquadFilter();f.frequency.value=300;roll=ac.createGain();roll.gain.value=0;s.connect(f).connect(roll).connect(ac.destination);s.start();roll.f=f}catch(e){ac=null}}
-function beep(f,to,t=.12,type='sine',v=.18,del=0){if(!ac||save.mute)return;const n=ac.currentTime+del,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+t);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+t)}
+// iPhoneでは、許可画面・着信・アプリの切り替えで音が止まり、「動作中」と表示されたまま無音になることもある。
+// そこで、触るたびに状態を確かめ、止まっていれば再開し、怪しいときは作り直す
+let ac,roll,stale=false,acT=0,acN=0;
+const wake=()=>{if(ac&&ac.state!=='running'&&ac.state!=='closed'&&!document.hidden)ac.resume().catch(()=>{})};
+function audio(){
+  if(ac&&(stale||ac.state==='closed')){const o=ac;ac=roll=null;o.onstatechange=null;try{o.close?.().catch(()=>{})}catch(e){}}
+  stale=false;if(ac){wake();return}
+  try{ac=new (window.AudioContext||webkitAudioContext)();const b=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),d=b.getChannelData(0);let l=0;for(let i=0;i<d.length;i++)d[i]=l=l*.96+(Math.random()*2-1)*.12;
+  const s=ac.createBufferSource();s.buffer=b;s.loop=true;const f=ac.createBiquadFilter();f.frequency.value=300;roll=ac.createGain();roll.gain.value=0;s.connect(f).connect(roll).connect(ac.destination);s.start();roll.f=f;ac.onstatechange=wake;acT=-1;acN=performance.now();wake()}catch(e){ac=roll=null}}
+for(const n of['pointerup','touchend','click','keydown'])addEventListener(n,audio,true);
+addEventListener('pageshow',e=>{if(e.persisted)stale=true});
+function watchAudio(n){if(!ac||document.hidden)return;if(ac.currentTime!==acT){acT=ac.currentTime;acN=n}else if(n-acN>1500){stale=true;acN=n;wake()}}
+function beep(f,to,t=.12,type='sine',v=.18,del=0){if(!ac||save.mute)return;wake();const n=ac.currentTime+del,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+t);g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.001,n+t);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+t)}
 const sfx={coin(){beep(990,990,.07,'square',.06);beep(1320,1320,.16,'square',.06,.07)},bump(v){beep(170,60,.14,'triangle',clamp(v*.05,.08,.4))},fall(){beep(520,90,.6,'sine',.2)},ring(){[880,1175,1568].forEach((f,i)=>beep(f,f,.12,'triangle',.18,i*.05))},launch(){beep(140,1100,.55,'sawtooth',.1);beep(90,500,.5,'sine',.3)},lift(){beep(300,760,.5,'sine',.16);beep(450,1140,.5,'sine',.08,.08)},land(){beep(130,40,.3,'triangle',.45)},tramp(){beep(180,720,.28,'sine',.3)},crack(){beep(240,120,.1,'square',.07)},boost(){beep(260,900,.3,'sawtooth',.07)},check(){beep(660,660,.1,'triangle',.2);beep(880,880,.2,'triangle',.2,.1)},goal(){[523,659,784,1047].forEach((f,i)=>beep(f,f,.25,'triangle',.22,i*.12))}};
 const buzz=t=>{try{navigator.vibrate?.(t)}catch(e){}};
 // ---------- 操作（傾き・指・キー） ----------
@@ -280,15 +289,17 @@ async function startTilt(){audio();note('');
     for(let i=0;i<14&&!tiltSeen;i++)await new Promise(r=>setTimeout(r,100));
   }catch(e){}
   if(!tiltSeen){note(NOTILT);return}
-  mode='tilt';begin()}
+  if(ac&&ac.state!=='running'){stale=true;audio()}
+  mode='tilt';begin();
+  setTimeout(()=>{if(!save.mute&&ac&&ac.state!=='running'&&state!=='menu'){stale=true;say('がめんを 1かい さわると 音が出るよ',2.5)}},1700)}
 $('tilt').onclick=startTilt;$('touch').onclick=()=>{audio();mode='touch';begin()};
 $('pause').onclick=pause;$('resume').onclick=()=>{audio();resume()};$('retry').onclick=$('again').onclick=begin;$('home').onclick=$('home2').onclick=menu;
 $('next').onclick=()=>{save.stage=Math.min(L.n+1,LEVELS.length-1);store();begin()};
-const drawSet=()=>{for(const b of $('sens').children)b.setAttribute('aria-pressed',+b.dataset.v===save.sens);for(const b of $('help').children)b.setAttribute('aria-pressed',b.dataset.h===(run?.assist?'on':save.help));$('mute').textContent=save.mute?'音を出す':'音を消す'};
+const drawSet=()=>{for(const b of $('sens').children)b.setAttribute('aria-pressed',+b.dataset.v===save.sens);for(const b of $('help').children)b.setAttribute('aria-pressed',b.dataset.h===(run?.assist?'on':save.help));$('mute').textContent=save.mute?'音を出す':'音を消す';$('snd').textContent=save.mute?'音 オフ':'音 オン';$('snd').setAttribute('aria-pressed',!save.mute)};
 $('sens').onclick=e=>{const v=+e.target.dataset?.v;if(v){save.sens=v;store();drawSet()}};$('help').onclick=e=>{const v=e.target.dataset?.h;if(v){save.help=v;setAssist(v==='on');store();drawSet()}};
 $('yes').onclick=()=>{audio();setAssist(1);resume();say('おたすけモード',1.2,'あわが ボールを まもるよ')};$('skip').onclick=()=>{audio();skip()};$('no').onclick=()=>{audio();resume()};
-$('mute').onclick=()=>{save.mute=!save.mute;store();drawSet()};drawSet();
-document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();if(roll)roll.gain.value=0}});
+$('mute').onclick=$('snd').onclick=()=>{save.mute=!save.mute;store();drawSet();audio();if(!save.mute)sfx.check()};drawSet();
+document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();stale=true;if(roll)roll.gain.value=0}else{acN=performance.now();wake()}});
 // ---------- カメラと毎フレームの描画 ----------
 const camP=new V3(),look=new V3(),Q=new THREE.Quaternion(),ax=new V3();let lookY=0,camY=0,aimY=0,fov=0,shake=0,back=0;const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function snap(){yaw=at(S+3).h;lookY=at(S).y;fov=0;camera(1)}
@@ -326,7 +337,7 @@ function tick(dt){readInput();
   if(state==='ready'){ready-=dt;inp.x=inp.y=0;if(ready<=0){zero=raw&&{...raw};state='play';say('スタート！',.7)}}
   if(state==='play'||state==='won'){acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}}
   if(state==='won'&&winT>0){winT-=dt;if(winT<=0)winSheet()}}
-function loop(n){requestAnimationFrame(loop);const dt=Math.min((n-last)/1000,.05);last=n;if(window.__stop)return;tick(dt);draw(dt)}
+function loop(n){requestAnimationFrame(loop);const dt=Math.min((n-last)/1000,.05);last=n;watchAudio(performance.now());if(window.__stop)return;tick(dt);draw(dt)}
 setSkin(save.skin);menu();requestAnimationFrame(loop);
-window.__g={step,draw,tick,inp,save,begin,menu,get L(){return L},get S(){return S},get T(){return T},get P(){return P},get V(){return Vv},get run(){return run},get state(){return state},set state(v){state=v},spawn,at,moff,snap,set yaw(v){yaw=v}};
+window.__g={get ac(){return ac},get stale(){return stale},step,draw,tick,inp,save,begin,menu,get L(){return L},get S(){return S},get T(){return T},get P(){return P},get V(){return Vv},get run(){return run},get state(){return state},set state(v){state=v},spawn,at,moff,snap,set yaw(v){yaw=v}};
 }
