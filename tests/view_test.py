@@ -17,6 +17,9 @@ from PIL import Image
 with sync_playwright() as p:
   b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']);g=b.new_page(viewport={'width':390,'height':760});g.on('pageerror',lambda e:print('ERR',str(e)[:300]));g.goto('http://localhost:8131/');g.wait_for_timeout(600);g.evaluate('window.__stop=1')
   for i,(nm,*a) in enumerate(A):print(nm,'（1に近いほど真後ろ）',g.evaluate(JS,a));g.screenshot(path=f'/tmp/kk/v{i}.png')
+  # 後ろ向きに変わる条件。y(秒)で操作を与え、何m戻って、視点がいつ変わるか
+  TURN='''([y,sec,kick])=>{const g=__g,r=[];for(let sp=0;sp<4;sp++){g.save.stage=31;g.save.speed=sp;g.begin();g.state='play';g.spawn(60);g.snap();const f=new Function('t','return '+y),k=[1,1.3,1.65,2][sp];let far=0,at=null,s0=null;for(let t=0;t<sec;t+=1/120/k){const q=g.at(g.S),d=(g.P.x-q.x)*Math.cos(q.h)+(g.P.z-q.z)*Math.sin(q.h);g.inp.x=Math.max(-1,Math.min(1,-d*1.5))*g.fx;g.inp.y=f(t);if(kick&&t>.6&&!s0){s0=1;g.V.x-=Math.sin(q.h)*kick;g.V.z+=Math.cos(q.h)*kick}g.step(1/120);far=Math.max(far,60-g.S);if(at===null&&g.run.dir<0)at=+(60-g.S).toFixed(1)}r.push(['ゆっくり','ふつう','はやい','超はやい'][sp]+': '+far.toFixed(1)+'m戻る→'+(at===null?'そのまま':at+'mで後ろ向き'))}g.save.speed=1;return r.join(' / ')}'''
+  for nm,a in [('ちょっと下がる(0.7秒)',["t<.5?0:t<1.2?-.7:.8",3,0]),('止めようとして少し戻る',["t<.5?0:t<1.5?-.35:.5",3,0]),('機械に押し戻される',[".6",3,9]),('はっきり戻る',["t<.5?0:-.9",4,0])]:print(nm,g.evaluate(TURN,a))
   g.evaluate("window.__stop=0;__g.save.stage=20;__g.menu()");g.wait_for_timeout(500);g.screenshot(path='/tmp/kk/v14.png')
   g.set_viewport_size({'width':375,'height':547});g.wait_for_timeout(300);g.screenshot(path='/tmp/kk/v15.png');b.close()
 P.kill()

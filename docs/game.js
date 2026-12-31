@@ -302,14 +302,17 @@ function readInput(){let x=(keys.r||0)-(keys.l||0),y=(keys.u||0)-(keys.d||0);
 // ---------- 物理 ----------
 const P=new V3(),Vv=new V3();let S=0,T=0,ground=false,state='menu',run=null,yaw=0,freeze=0,winT=0;
 const moff=(m)=>m[0]*Math.sin(T*m[1]);
-const ahead=()=>{if(run){run.dir=run.cy=1;run.bt=0;run.lat=0}};
+const ahead=()=>{if(run){run.dir=run.cy=1;run.bt=run.bd=0;run.lat=0}};
 let face=0; // 0=前向き, π=後ろ向き
 const fx=()=>Math.cos(face)<0?-1:1;
 function facing(vs,dt){ // 後ろへ転がり続けたら、視点をボールの進む向きへ回す
-  const r=run;r.bt=vs*r.dir<-2.2?r.bt+dt:Math.max(0,r.bt-dt*2);
-  r.idle=r.dir<0&&Math.abs(vs)<1?(r.idle||0)+dt:0;if(r.idle>1.2){r.idle=0;ahead();return} // 後ろ向きで止まったら、ゴールの方へ向き直る
-  const against=inp.y*r.cy*r.dir>.25; // 押し戻されただけで、自分では前へ進もうとしている
-  if(r.bt>(against?1.3:.5)){r.dir*=-1;r.bt=0;r.lat=Math.sign(inp.y);if(r.dir<0&&state==='play')say('ゴールは うしろだよ',1.3)}
+  const r=run,v=-vs*r.dir,k=spd(); // v: いまの視点と逆向きの速さ
+  if(v>1.5){r.bt+=dt/k;r.bd=(r.bd||0)+v*dt}else if(v<.3)r.bt=r.bd=0; // 前へ転がり直したら数え直し
+  r.idle=r.dir<0&&Math.abs(vs)<1?(r.idle||0)+dt/k:0;if(r.idle>.8){r.idle=0;ahead();return} // 後ろ向きで止まったら、ゴールの方へ向き直る
+  const push=inp.y*r.cy*r.dir; // プラスなら、視点の奥へ進もうとしている
+  // 後ろを向くのは、自分で戻る操作をして1秒以上・8m以上戻ったときだけ（押し戻された、少し下がっただけでは変えない）
+  const turn=r.dir>0?push<-.2&&r.bt>1&&r.bd>8||push<.25&&r.bd>20:r.bt>.35&&r.bd>1.5;
+  if(turn){r.dir*=-1;r.bt=r.bd=0;r.lat=Math.sign(inp.y);if(r.dir<0&&state==='play')say('ゴールは うしろだよ',1.3)}
   if(r.dir!==r.cy&&(Math.abs(inp.y)<.25||Math.sign(inp.y)!==r.lat))r.cy=r.dir} // 傾けたままなら、同じ向きへ進み続ける
 function spawn(s){ahead();const q=at(s);S=s;P.set(q.x,q.y+R+.6,q.z);Vv.set(0,0,0);ground=false;freeze=.35}
 const near=(S,t)=>{let best=1e9,bs=S;const c=Math.round(S/STEP),c0=Math.floor(S/STEP+1e-6),p=L.p;for(let i=Math.max(t.i0,c-7);i<Math.min(t.i1,c+8);i++){const a=p[i],b=p[i+1],dx=b.x-a.x,dz=b.z-a.z,l=dx*dx+dz*dz;if(l<1e-6||(a.loop&&(i<c0||a.loop!==p[c0].loop&&i>c0+1)))continue; // 通り過ぎたループには戻らない
