@@ -1,5 +1,5 @@
 # コースの形の検査: 急すぎるカーブ・坂、道どうしのぶつかり。上から見た地図も /tmp/kk/map.png に描く
-import subprocess,time,os,json
+import subprocess,time,os,json,sys
 from playwright.sync_api import sync_playwright
 os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))));os.makedirs('/tmp/kk',exist_ok=True)
 P=subprocess.Popen(['python3','-m','http.server','8128','-d','docs'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
@@ -13,12 +13,12 @@ out.hit=Object.entries(H);out.pts=p.filter((q,i)=>i%2===0).map(q=>[q.x,q.z,q.w,q
 from PIL import Image,ImageDraw
 with sync_playwright() as p:
   b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']);g=b.new_page();g.on('pageerror',lambda e:print('ERR',str(e)[:400]));g.goto('http://localhost:8128/');g.evaluate('window.__stop=1')
-  im=Image.new('RGB',(1500,1500),'white');d=ImageDraw.Draw(im);C=['#d33','#27c','#2a2','#b6b','#e90','#0aa','#555','#a50']
-  for n in range(24):
+  im=Image.new('RGB',(1500,1250),'white');d=ImageDraw.Draw(im);C=['#d33','#27c','#2a2','#b6b','#e90','#0aa','#555','#a50']
+  for n in range(30):
     o=g.evaluate(JS,n);q=o.pop('pts')
-    if n>=15 or o['rad'] or o['hit'] or o['jump'] or o['slope']:print(json.dumps(o,ensure_ascii=False))
-    if n>=15:
-      x0=min(a[0] for a in q);x1=max(a[0] for a in q);z0=min(a[1] for a in q);z1=max(a[1] for a in q);k=460/max(x1-x0,z1-z0);ox=(n-15)%3*500+20;oy=(n-15)//3*500+20
+    if "-v" in sys.argv or o['rad'] or o['hit'] or o['jump'] or o['slope']:print(json.dumps(o,ensure_ascii=False))
+    if True:
+      x0=min(a[0] for a in q);x1=max(a[0] for a in q);z0=min(a[1] for a in q);z1=max(a[1] for a in q);k=225/max(x1-x0,z1-z0);ox=n%6*250+12;oy=n//6*250+18
       for a in q:
         r=max(1,a[2]*k/2);X=ox+(a[0]-x0)*k;Y=oy+(a[1]-z0)*k;d.ellipse([X-r,Y-r,X+r,Y+r],fill='#ddd' if a[3] else C[a[4]%8])
       d.text((ox,oy-14),str(n+1),fill='black')

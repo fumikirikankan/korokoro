@@ -8,12 +8,14 @@ const dt=1/120;let tgt=null,pv=0,A=[],got=0,had=false,on=false,lt=0;
 while(g.state==='play'&&t<240){const L=g.L,q=g.at(g.S),f=g.ah(1.5);const c=Math.cos(q.h),s=Math.sin(q.h);const d=(g.P.x-q.x)*c+(g.P.z-q.z)*s,vs=g.V.x*s-g.V.z*c,vd=g.V.x*c+g.V.z*s;
 let td=0,ts=spd;const a=f.a;if(a.mov)td=g.moff(a.mov);
 const st=g.stOf(g.S);
-let go=L.objs.filter(o=>!o.wedge&&o.st===st&&!['fan','sign','tornado'].includes(o.k)&&o.s>g.S-.3&&o.s<g.S+3.2&&!'c check boost ring launch rocket'.includes(o.k)).sort((a,b)=>a.s-b.s)[0];
+let go=L.objs.filter(o=>!o.wedge&&o.st===st&&!['fan','sign','tornado'].includes(o.k)&&o.s>g.S-.3&&o.s<g.S+3.2&&!'c check boost ring launch rocket piston stomp'.includes(o.k)).sort((a,b)=>a.s-b.s)[0];
 const rq=L.objs.find(o=>o.k==='rocket'&&!o.dead&&o.st===st&&o.s>g.S&&o.s<g.S+8);if(rq)td=rq.d;
 if(go){const w=q.a.w/2-.6;
  if(go.k==='post')td=go.d>0?go.d-1.5:go.d+1.5;
  else{const tt=g.T+.35;if(go.k==='spin'){td=Math.sign(go.sp)*(w-.1); const A=((tt*go.sp)%Math.PI+Math.PI)%Math.PI; ts=6;if(go.s-g.S>1.2&&Math.abs(Math.sin(A))<.75)ts=0}
  else{const x=go.amp*Math.sin(tt*go.sp+go.ph);td=x>0?-w:w;if(go.s-g.S>1.4&&Math.abs(x)<go.amp*.55)ts=0}}}
+const pr=L.objs.find(o=>(o.k==='piston'||o.k==='stomp')&&o.st===st&&o.s>g.S-1.9&&o.s<g.S+8);
+if(pr){const u=g.cyc(pr,g.T),left=(.655-u)*pr.per,need=(pr.s+1.9-g.S)/Math.max(vs,4.5);ts=Math.min(ts,8);if(pr.s-g.S>2.1&&!(u<.6&&left>need+.1))ts=pr.s-g.S>3.6?Math.min(ts,(pr.s-g.S-2.6)*1.6):0;else if(pr.s-g.S<=2.1)ts=9}
 const tn=L.objs.find(o=>o.k==='tornado'&&o.st===st&&o.to<0&&o.s>g.S-1.5&&o.s<g.S+4.5);
 if(tn){const x=tn.d+tn.amp*Math.sin((g.T+.35)*tn.sp+tn.ph),w=q.a.w/2-.55;td=x>0?-w:w;if(tn.s-g.S>2.2&&Math.abs(x)<1)ts=0}
 if(st.out.length>1&&g.S>st.s1-10){const k=st.out.map(o=>o.st),i=k.findIndex(a=>a.back);let c=i>=0?((k[i].known||pol!==1)?1-i:i):pol===1?1:0;td=st.out[c].d}
@@ -25,8 +27,8 @@ if(g.run.hop){ if(tgt==null||g.V.y>pv+3){const segs=[];L.p.forEach((p,i)=>{const
   const dz=z.p.mov?z.p.mov[0]*Math.sin((g.T+tt)*z.p.mov[1]):0; tgt=(own&&(c1-g.S>mx||Math.abs(dz-d-vd*tt)>5))?own:z}
   const y=tgt.p.y+.5,D=g.V.y**2+44*(g.P.y-y),tl=D>0?(g.V.y+Math.sqrt(D))/22:.1,cs=tgt.p.tramp?(tgt.a+tgt.b)/2+(g.S>=tgt.a-.5?1:0):tgt.a+1.2;
   ts=(cs-g.S)/Math.max(tl,.08)+.6;td=tgt.p.mov?tgt.p.mov[0]*Math.sin((g.T+tl)*tgt.p.mov[1]):0}else tgt=null;pv=g.V.y;
-if(q.a.seg.deg&&!q.a.seg.bank)ts=Math.min(ts,6);if(q.a.seg.bank)ts=Math.min(ts,11);
-g.inp.x=Math.max(-1,Math.min(1,(td-d)*1.6-vd*.55-(q.a.wind||0)/14*(.62+.38*Math.sin(g.T*1.5))));g.inp.y=Math.max(-1,Math.min(1,(ts-vs)*.6));
+if(q.a.seg.deg&&!q.a.seg.bank)ts=Math.min(ts,6);if(f.a.w<2.6&&!f.a.gap)ts=Math.min(ts,L.def.ice?5:7);if(q.a.cyl||f.a.cyl)ts=Math.min(ts,6);if(q.a.seg.bank)ts=Math.min(ts,11);
+g.inp.x=Math.max(-1,Math.min(1,(td-d)*1.6-vd*.55-(q.a.wind||0)/14*(.62+.38*Math.sin(g.T*1.5))-(q.a.conv?q.a.conv[0]*3/14:0)+(q.a.cyl?-12.1*d/Math.sqrt(q.a.cyl**2-Math.min(d*d,q.a.cyl**2*.86))/14:0)))*g.fx;g.inp.y=Math.max(-1,Math.min(1,(ts-vs)*.6-(q.a.conv?q.a.conv[1]*1.3/13:0)))*g.run.cy;
 const rf=g.run.falls,ps=g.S;g.step(dt);t+=dt;const K=g.run.rk;if(K&&!had)got++;if(K&&K.on&&!on)A.push([+g.S.toFixed(0)]);if(on&&!(K&&K.on))A.at(-1).push(+g.S.toFixed(0),+lt.toFixed(1));had=!!K;on=!!(K&&K.on);lt=K?K.t:lt;if(g.run.falls>rf)fs.push(+ps.toFixed(1));if(fs.length>25)break}
 return {n,state:g.state,t:+t.toFixed(1),falls:fs,S:+g.S.toFixed(1),goal:g.L.goal,rockets:got+'/'+g.L.objs.filter(o=>o.k==='rocket').length,flights:JSON.stringify(A),rings:g.L.objs.filter(o=>o.k==='ring'&&o.on).length+'/'+g.L.objs.filter(o=>o.k==='ring').length,path:g.L.sts.filter(t=>t.known).length,must:g.run.must,coins:g.run.coins+'/'+g.run.total}}'''
 KID='''([n,seed])=>{const g=__g;g.save.stage=n;g.save.help='on';g.begin();g.state='play';let t=0,loops=0,lb=1e9,A=[],got=0,had=false,on=false,lt=0,r=seed*991+7,x=0,mx=0,ms=0;const R=()=>(r=r*16807%2147483647)/2147483647;const slow=[];
@@ -44,11 +46,11 @@ with sync_playwright() as p:
     global ng
     bad=k['state']!='won' or k['falls'];ng+=bool(bad)
     if bad or '-v' in sys.argv:print('NG' if bad else 'ok',tag,json.dumps(k,ensure_ascii=False)[:420])
-  R=range(24) if '-new' not in sys.argv else range(15,24)
+  R=range(30) if '-hard' not in sys.argv else range(20,30)
   for n in R:
-    for spd,pol in ((7,0),(7,1),(13,0)) if n>14 else ((7,0),(13,0)) if n>7 else ((7,0),):show(f'normal{spd}/{pol}',pg.evaluate(BOT,[n,spd,pol]))
+    for spd,pol in ((7,0),(7,1),(12,0)) if n in (6,17,26,29) else ((7,0),(12,0)):show(f'normal{spd}/{pol}',pg.evaluate(BOT,[n,spd,pol]))
   for n in R:
-    for sd in range(1,7 if n>14 else 4):show(f'kid{sd}',pg.evaluate(KID,[n,sd]))
+    for sd in range(1,4):show(f'kid{sd}',pg.evaluate(KID,[n,sd]))
   print('問題の数:',ng)
   # 画面の確認用
   SHOT='''([n,phase])=>{const g=__g;g.save.stage=n;g.begin();g.state='play';document.getElementById('msg').textContent='';const o=g.L.objs.filter(o=>o.k==='rocket')[0];g.spawn(o.s-(phase?1:7));g.snap();g.inp.x=0;g.inp.y=.8;let k=0;
