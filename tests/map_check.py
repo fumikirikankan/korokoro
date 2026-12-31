@@ -13,8 +13,8 @@ out.hit=Object.entries(H);out.pts=p.filter((q,i)=>i%2===0).map(q=>[q.x,q.z,q.w,q
 from PIL import Image,ImageDraw
 with sync_playwright() as p:
   b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']);g=b.new_page();g.on('pageerror',lambda e:print('ERR',str(e)[:400]));g.goto('http://localhost:8128/');g.evaluate('window.__stop=1')
-  im=Image.new('RGB',(1500,1250),'white');d=ImageDraw.Draw(im);C=['#d33','#27c','#2a2','#b6b','#e90','#0aa','#555','#a50']
-  for n in range(30):
+  im=Image.new('RGB',(1500,1750),'white');d=ImageDraw.Draw(im);C=['#d33','#27c','#2a2','#b6b','#e90','#0aa','#555','#a50']
+  for n in range(40):
     o=g.evaluate(JS,n);q=o.pop('pts')
     if "-v" in sys.argv or o['rad'] or o['hit'] or o['jump'] or o['slope']:print(json.dumps(o,ensure_ascii=False))
     if True:

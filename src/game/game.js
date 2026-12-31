@@ -2,14 +2,17 @@
 const $=i=>document.getElementById(i), V3=THREE.Vector3, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const R=.5, G=22, STEP=.5;
 // ---------- セーブ ----------
-let save={coins:0,skin:0,own:[0],stars:{},sens:19,mute:false,stage:0,help:'ask'};
+let save={coins:0,skin:0,own:[0],stars:{},sens:19,mute:false,stage:0,help:'ask',speed:1};
 try{Object.assign(save,JSON.parse(localStorage.getItem('korokoro')||'{}'))}catch(e){}
 const store=()=>{try{localStorage.setItem('korokoro',JSON.stringify(save))}catch(e){}};
 // 全コースが新しくなったので星は集め直し。遊べる範囲、コイン、ボールは引き継ぐ
-if(save.ver!==2){const k=Object.keys(save.stars).filter(i=>save.stars[i]>0).map(Number);save.reach=k.length?Math.max(...k)+1:0;save.oldStars=save.stars;save.stars={};save.stage=0;save.ver=2;store()}
+if(save.ver!==2){const k=Object.keys(save.stars).filter(i=>save.stars[i]>0).map(Number);save.reach=k.length?Math.max(...k)+1:0;save.oldStars=save.stars;save.stars={};save.stage=10;save.ver=2;store()}
+// 難易度を1段ずつ繰り上げ: 前の「ふつう」「むずかしい」→「やさしい」「ふつう」、前の「やさしい」→「れんしゅう」。星も一緒に移す
+if(save.ver===2){const mv=i=>i<10?i+30:i-10,o={};for(const i in save.stars)o[mv(+i)]=save.stars[i];save.stars=o;save.stage=mv(save.stage|0);save.ver=3;store()}
 save.stage=clamp(save.stage|0,0,LEVELS.length-1);
-const PAGE=10,WORLD=['やさしい','ふつう','むずかしい'];
-const unlocked=i=>i%PAGE===0||i<=save.reach||save.stars[i-1]>0;
+const PAGE=10,WORLD=['やさしい','ふつう','むずかしい','れんしゅう'];
+const SPEED=[['ゆっくり',1],['ふつう',1.3],['はやい',1.65],['超はやい',2]],spd=()=>(SPEED[save.speed]||SPEED[1])[1]; // 時間の進み方を変えるので、ジャンプの届く距離は変わらない
+const unlocked=i=>i>=30||i%PAGE===0||i<=save.reach||save.stars[i-1]>0;
 // ---------- 描画の土台 ----------
 let gl;
 try{gl=new THREE.WebGLRenderer({canvas:$('c'),antialias:true,alpha:true})}catch(e){
@@ -103,7 +106,7 @@ function buildPath(def){
   const flat=s=>{for(let i=Math.round((s-3)/STEP);i<=(s+3)/STEP;i++){const a=p[i];if(!a||a.end||a.loop||a.wind||a.conv||a.cyl||a.w>9||a.w<3.2||a.st!==p[Math.round(s/STEP)]?.st||a.gap||a.tramp||a.mov||a.crumb||a.u||a.seg.lin||a.seg.kick||Math.abs(p[i+1].y-a.y)>STEP*.4)return false}
     for(let i=Math.round((s-16)/STEP);i<s/STEP;i++)if(p[i]?.gap||p[i]?.loop)return false; // ジャンプの着地で飛び越えない位置に置く
     return !objs.some(o=>Math.abs(o.s-s)<(o.k==='c'?1.2:o.k==='rocket'?60:3.5))};
-  const n=def.rk??Math.max(1,Math.round(goal/160));
+  const n=def.rk||0;
   for(let i=0;i<n;i++){const c=goal*(i+.22)/n;for(let j=0;j<120;j++){const s=c+(j%2?-1:1)*Math.ceil(j/2)*STEP;if(s<13||!p[Math.round(s/STEP)]||(p[Math.round(s/STEP)].st.rem+p[Math.round(s/STEP)].st.s1-s)<75||!flat(s))continue;
     const w=p[Math.round(s/STEP)].w;objs.push({k:'rocket',s,st:p[Math.round(s/STEP)].st,d:(i%2?-1:1)*Math.max(0,w/2-1.9)});break}}
   // 真上に別の道が重なる場所（らせん）では低く飛ぶため、頭上の高さを調べておく
@@ -322,7 +325,7 @@ function cross(a,b){ // 道の乗り換え。前半へ戻る道だったら知�
   if(a.back&&!run.res){say('もとの みちに もどったよ',1.8,'こんどは ちがう ほうへ いってみよう');if(a.sign&&!a.known){a.known=1;a.sign.b.paint('もどる みち','#6b7a88')}for(const o of a.in)for(const x of o.st.out)if(x.st!==a&&x.st.sign&&!x.st.known){x.st.known=1;x.st.sign.b.paint('すすむ みち','#2f9e5b')}}}
 // ---------- ループ（1回転） ----------
 function enterLoop(vs,d){ahead();const g=at(S).a.loop,w=at(S).a.w,i=loop0(at(S).i);run.loop={g,s:Math.max(S,i*STEP),e:(i+g.n)*STEP,v:Math.max(vs,17),d:clamp(d,-w/2+.7,w/2-.7),w,t:0,s0:i*STEP};run.hop=run.fly=0;if(state==='play')say('ループ！',1);sfx.launch();buzz(30)}
-function loopStep(dt){const l=run.loop;l.t+=dt;const f=(l.s-l.s0)/(l.e-l.s0);l.v=clamp(l.v-G*.5*Math.sin(2*Math.PI*f)*dt,12,23);l.d=clamp(l.d+(inp.x*5-(run.assist?l.d*2:0))*dt,-l.w/2+.7,l.w/2-.7);l.s+=l.v*dt;run.time+=dt;ground=true;run.was=true;
+function loopStep(dt){const l=run.loop;l.t+=dt;const f=(l.s-l.s0)/(l.e-l.s0);l.v=clamp(l.v-G*.5*Math.sin(2*Math.PI*f)*dt,12,23);l.d=clamp(l.d+(inp.x*5-(run.assist?l.d*2:0))*dt,-l.w/2+.7,l.w/2-.7);l.s+=l.v*dt;run.time+=dt/spd();ground=true;run.was=true;
   if(l.s>=l.e-.01){S=l.e;const q=at(S);P.set(q.x+Math.cos(q.h)*l.d,q.y+R,q.z+Math.sin(q.h)*l.d);const v=Math.max(l.v,12);Vv.set(Math.sin(q.h)*v,0,-Math.cos(q.h)*v);run.loop=null;run.out=l.e;return}
   S=l.s;const q=loopPose(S,l.d,R),k=Math.min(1,l.t*8);P.set(P.x+(q.x-P.x)*k,P.y+(q.y-P.y)*k,P.z+(q.z-P.z)*k);l.n=q.n;Vv.set(q.tan[0]*l.v,q.tan[1]*l.v,q.tan[2]*l.v);
   for(const o of L.objs)if(o.lp&&!o.dead&&!o.got&&Math.abs(o.s-S)<.7){o.got=.001;gain(o,1);sfx.coin()}}
@@ -331,7 +334,7 @@ const gain=(o,n)=>{run.coins+=n;if(o.st.must)run.must+=n};
 const tpos=o=>o.d+o.amp*Math.sin(T*o.sp+o.ph);
 function whirl(o){ahead();let s=fwd(o.s,o.to),i=0;const ok=s=>{const a=at(s).a;return!a.gap&&!a.mov&&!a.tramp&&!a.crumb&&!a.loop&&!a.end};while(i++<60&&!ok(s))s=fwd(s,o.to<0?-STEP:STEP);
   const q=at(s);run.tor={o,t:0,s1:s,x:q.x,y:q.y+R+.2,z:q.z,h:q.h,a:Math.atan2(P.z-o.g.position.z,P.x-o.g.position.x),y0:P.y,d:0};run.hop=run.fly=0;ground=false;sfx.launch();buzz([30,30,30,30,30]);if(state==='play')say(o.to<0?'うわーっ！':'たつまきジャンプ！',1.4)}
-function torStep(dt){const r=run.tor,o=r.o,UP=1.25,X=o.g.position;r.t+=dt;run.time+=dt;ground=false;run.was=false;const x=P.x,y=P.y,z=P.z;
+function torStep(dt){const r=run.tor,o=r.o,UP=1.25,X=o.g.position;r.t+=dt;run.time+=dt/spd();ground=false;run.was=false;const x=P.x,y=P.y,z=P.z;
   if(r.t<UP){const e=r.t/UP,R1=.9+e*1.7;r.a+=dt*(7+e*9);const k=Math.min(1,r.t*6);P.set(P.x+(X.x+Math.cos(r.a)*R1-P.x)*k,r.y0+e*e*7,P.z+(X.z+Math.sin(r.a)*R1-P.z)*k);r.f={x:P.x,y:P.y,z:P.z}}
   else{const D=Math.hypot(r.x-r.f.x,r.z-r.f.z),tt=.9+D*.028,e=Math.min(1,(r.t-UP)/tt),H=2.5+D*.11;r.d=clamp(r.d+inp.x*3*dt,-1.2,1.2);
     P.set(r.f.x+(r.x+Math.cos(r.h)*r.d-r.f.x)*e,r.f.y+(r.y-r.f.y)*e*e+4*H*e*(1-e),r.f.z+(r.z+Math.sin(r.h)*r.d-r.f.z)*e);
@@ -360,7 +363,7 @@ function landable(){ // これから降りる先に、穴や動く床、しか�
   const far=run.rk.t<FLY?20:13; // 5秒を過ぎたら、短い足場にも素早く降りる
   for(let x=2;x<=far;x+=STEP){const a=ah(x).a;if(a.gap||a.tramp||a.mov||a.crumb||a.loop||a.cyl||a.conv||a.w<3)return false}
   return run.rk.t>FLY+1.5||!L.objs.some(o=>['push','spin','pend','post','piston','stomp'].includes(o.k)&&o.st===stOf(S)&&o.s>S+3&&o.s<S+far+2)}
-function flyStep(dt){const r=run.rk,play=state==='play';r.t+=dt;if(play)run.time+=dt;ground=false;run.was=false;
+function flyStep(dt){const r=run.rk,play=state==='play';r.t+=dt/spd();if(play)run.time+=dt/spd();ground=false;run.was=false;
   const h0=at(S).h;S=locate();if(at(S).a.loop){const i=loop0(at(S).i),g=at(S).a.loop;for(const o of L.objs)if(o.lp&&!o.got&&!o.dead&&o.s>=i*STEP&&o.s<(i+g.n)*STEP){o.got=.001;gain(o,1);sfx.coin()}S=(i+g.n)*STEP;S=locate()} // ループの中をくぐり抜ける
   const q=at(S),dh=nrm(q.h-h0),c=Math.cos(dh),e=Math.sin(dh),x0=Vv.x;Vv.x=x0*c-Vv.z*e;Vv.z=x0*e+Vv.z*c; // コースに沿って自動で曲がる
   const sn=Math.sin(q.h),cs=Math.cos(q.h),hw=q.a.w/2,close=rem(S)<24,mid=cen();let d=(P.x-q.x)*cs+(P.z-q.z)*sn,vs=Vv.x*sn-Vv.z*cs,vd=Vv.x*cs+Vv.z*sn;
@@ -379,10 +382,10 @@ function flyStep(dt){const r=run.rk,play=state==='play';r.t+=dt;if(play)run.time
   if(play&&S>=L.goal)won()}
 function passFlag(o){o.on=1;delete fails[fkey()];run.check=o.s;o.flags.forEach(f=>f.material.color.set('#ff4f38'));sfx.check();say('チェックポイント',1)}
 function step(dt){
-  const rate=run.assist?.45:1,dT=dt*rate;
+  const rate=(run.assist?.45:1)/Math.sqrt(spd()),dT=dt*rate;
   T+=dT;for(const c of L.crumbs.values())if(c.t>=0&&!run.assist)c.t+=dt;for(const c of L.tramps.values())c.t+=dt;
   if(freeze>0){freeze-=dt;return}
-  if(run.res){carry(dt);run.time+=dt;return}
+  if(run.res){carry(dt);run.time+=dt/spd();return}
   if(run.tor){torStep(dt);return}
   if(run.loop){loopStep(dt);return}
   if(run.rk?.on){flyStep(dt);return}
@@ -443,7 +446,7 @@ function step(dt){
   run.was=ground;if(ground&&run.rk&&state==='play')charge(Math.hypot(vs,vd)*dt);
   if(run.assist&&state==='play'&&P.y<g.y+rise(g,clamp(dn,-g.a.w/2,g.a.w/2))-2.2)rescue(dn);
   else if(P.y<g.y-9){fell()}
-  if(state==='play'){run.time+=dt;if(S>=L.goal&&P.y>g.y-.5)won()}
+  if(state==='play'){run.time+=dt/spd();if(S>=L.goal&&P.y>g.y-.5)won()}
 }
 function fell(){if(state==='won')return;run.falls++;run.hop=0;run.fly=0;run.loop=run.tor=null;L.crumbs.forEach(c=>c.t=-1);sfx.fall();buzz(60);spawn(run.check);snap();say('もう一回！',.9);
   const k=fkey();fails[k]=(fails[k]||0)+1;if(save.help==='ask'&&!run.assist&&fails[k]>=ASK){fails[k]=0;ask()}}
@@ -465,8 +468,9 @@ function won(){state='won';winT=1.7;sfx.goal();buzz([30,40,60]);burst();say('ゴ
 const stars=(n)=>{const f=document.createDocumentFragment();for(let i=0;i<3;i++){const e=document.createElement(i<n?'b':'span');e.textContent='★';f.append(e)}return f};
 function winSheet(){$('wstars').replaceChildren(stars(run.st));
   $('wlist').replaceChildren(...[['ゴールした','★'],[`落ちた回数 ${run.falls}`,run.falls?'':'★'],[`コイン ${run.must} / ${run.total}`+(run.coins>run.must?`（寄り道 +${run.coins-run.must}）`:''),run.must>=run.total?'★':''],[`タイム ${run.time.toFixed(1)}秒`,'']].map(([a,b])=>{const l=document.createElement('li'),x=document.createElement('span'),y=document.createElement('span');x.textContent=a;y.textContent=b;y.style.color='#e58a00';l.append(x,y);return l}));
-  $('next').hidden=L.n>=LEVELS.length-1;show('win')}
-function drawMenu(){$('stname').textContent=LEVELS[save.stage].name;$('bank').textContent=save.coins;
+  $('next').hidden=L.n>=LEVELS.length-1||L.n===29;show('win')}
+function drawMenu(){$('speed').replaceChildren(...SPEED.map(([n],i)=>{const b=document.createElement('button');b.id='sp'+i;b.textContent=n;b.setAttribute('aria-pressed',i===save.speed);b.onclick=()=>{save.speed=i;store();drawMenu()};return b}));
+  $('stname').textContent=LEVELS[save.stage].name;$('bank').textContent=save.coins;
   const pg=Math.floor(save.stage/PAGE);$('pages').replaceChildren(...Array.from({length:Math.ceil(LEVELS.length/PAGE)},(_,i)=>{const b=document.createElement('button');b.id='pg'+i;b.textContent=WORLD[i];b.setAttribute('aria-pressed',i===pg);b.onclick=()=>{let j=LEVELS.findIndex((l,n)=>n>=i*PAGE&&unlocked(n)&&!save.stars[n]);if(j<0||j>=(i+1)*PAGE)j=i*PAGE;if(!unlocked(j))j=LEVELS.findIndex((l,n)=>n>=i*PAGE&&unlocked(n));save.stage=j;store();menu()};return b}));
   $('stages').replaceChildren(...LEVELS.map((l,i)=>{if(Math.floor(i/PAGE)!==pg)return null;const b=document.createElement('button');b.id='st'+i;b.textContent=i+1;b.setAttribute('aria-label',`ステージ${i+1} ${l.name}`);b.setAttribute('aria-pressed',i===save.stage);b.disabled=!unlocked(i);const s=document.createElement('span');s.className='stars';s.append(stars(save.stars[i]||0));b.append(s);b.onclick=()=>{save.stage=i;store();menu()};return b}).filter(Boolean));
   $('skins').replaceChildren(...SKINS.map((k,i)=>{const b=document.createElement('button'),own=save.own.includes(i);b.className=own?'':'lock';b.setAttribute('aria-label',own?`ボール${i+1}`:`ボール${i+1}、コイン${k.cost}枚`);b.setAttribute('aria-pressed',i===save.skin);
@@ -511,7 +515,7 @@ function camera(k){const wide=innerWidth>innerHeight,D=(wide?7.8:8.2)+(back+=((r
   const q=ah(3.5*dir);yaw+=nrm(q.h-yaw)*k;const ft=dir<0?Math.PI:0;face=k===1?ft:face+(ft-face)*Math.min(1,k*.75);if(Math.abs(face-ft)<.004)face=ft;
   lookY+=((run?.loop?at(run.loop.s0).y:Math.max(P.y-R,at(S).y-3))-lookY)*k*(run?.hop?.45:1);
   const kk=k===1?1:Math.min(1,k*1.6),bq=ah(-D*dir),aq=ah(5*dir);camY+=(Math.max(lookY+H,run?.loop||bq.a.loop?-1e3:bq.y+3.4)-camY)*kk;aimY+=(clamp(run?.loop||aq.a.loop?lookY:aq.y,lookY-6,lookY+4)+.6-aimY)*k;
-  const f=(wide?52:64)+clamp(Math.hypot(Vv.x,Vv.y,Vv.z)-9,0,10)*1.3;fov=fov&&k<1?fov+(f-fov)*k*.6:f;if(Math.abs(cam.fov-fov)>.05){cam.fov=fov;cam.updateProjectionMatrix()}
+  const f=(wide?52:64)+clamp(Math.hypot(Vv.x,Vv.y,Vv.z)*spd()-9,0,17)*1.15;fov=fov&&k<1?fov+(f-fov)*k*.6:f;if(Math.abs(cam.fov-fov)>.05){cam.fov=fov;cam.updateProjectionMatrix()}
   if(state==='menu'){const a=T*.12+.5;cam.position.set(P.x+Math.sin(a)*3.6,P.y+1.5,P.z+Math.cos(a)*3.6);cam.up.set(0,1,0);cam.lookAt(P.x,P.y-(wide?0:.55),P.z);return}
   const Y=yaw+face,s=Math.sin(Y),c=Math.cos(Y);camP.set(P.x-s*D,camY,P.z+c*D);cam.position.copy(camP);look.set(P.x+s*4.5,aimY,P.z-c*4.5);const r=inp.x*.045;cam.up.set(c*r,1,s*r);
   let w=0;if(!run?.rk?.on&&!run?.tor&&dir>0){const st=stOf(S);for(const z of loopSpan())if(z.st===st)w=Math.max(w,S<z.a?smooth((9-z.a+S)/7):S<=z.b?1:1-smooth((S-z.b-6)/8))}
@@ -539,7 +543,7 @@ function draw(dt){
   L.tramps.forEach(c=>{c.m.position.y=c.t<1.2?-.3*Math.exp(-c.t*4)*Math.cos(c.t*20):0});
   {const q=at(S),d=(P.x-q.x)*Math.cos(q.h)+(P.z-q.z)*Math.sin(q.h),o=q.a.mov?moff(q.a.mov):0,my=q.y+rise(q,d);mark.visible=state!=='menu'&&!ground&&!run.loop&&!run.tor&&P.y-R-my>.25&&!q.a.gap&&Math.abs(d-o)<q.a.w/2;if(mark.visible)mark.position.set(P.x,my+.05,P.z)}
   { // 飛んでいる間と高速時の残像
-    const on=state==='play'&&(run.fly||run.tor||run.rk?.on||Math.hypot(Vv.x,Vv.z)>15);if(state!=='pause'){tp.unshift({x:P.x,y:P.y,z:P.z,on});tp.length=Math.min(tp.length,24)}
+    const on=state==='play'&&(run.fly||run.tor||run.rk?.on||Math.hypot(Vv.x,Vv.z)*spd()>16);if(state!=='pause'){tp.unshift({x:P.x,y:P.y,z:P.z,on});tp.length=Math.min(tp.length,24)}
     const M=new THREE.Matrix4();for(let i=0;i<12;i++){const q=tp[i*2+1],z=q&&q.on&&state!=='menu'?.42*(1-i/12):0;M.makeScale(z,z,z);if(q)M.setPosition(q.x,q.y,q.z);trail.setMatrixAt(i,M)}trail.instanceMatrix.needsUpdate=true}
   drawRocket(dt);drawWind();for(const b of L.belts)b.t.offset.x=(b.v*T)%1;
   for(const o of L.objs){if(o.dead)continue;
@@ -555,17 +559,17 @@ function draw(dt){
     else if(o.k==='spin')o.g.rotation.y=-at(o.s).h+T*o.sp;
     else if(o.k==='pend'){o.g.visible=S-o.s<1.6;o.arm.rotation.z=o.amp/5*Math.sin(T*o.sp+o.ph)}}
   ball.position.copy(P);bubble.visible=!!run.assist&&state!=='menu';if(bubble.visible){const z=run.res?1.25:1+Math.sin(performance.now()/260)*.03;bubble.position.copy(P);bubble.scale.set(z,z,z)}const v=Math.hypot(Vv.x,Vv.z);if(v>.01&&freeze<=0&&state!=='menu'&&state!=='pause'&&!run.rk?.on){if(run.loop?.n){const n=run.loop.n;ax.set(n[1]*Vv.z-n[2]*Vv.y,n[2]*Vv.x-n[0]*Vv.z,n[0]*Vv.y-n[1]*Vv.x).normalize()}else ax.set(-Vv.z,0,Vv.x).multiplyScalar(-1/v);Q.setFromAxisAngle(ax,(run.loop?run.loop.v:v)*dt/R);ball.quaternion.premultiply(Q)}
-  camera(1-Math.exp(-dt*4.5));
+  camera(1-Math.exp(-dt*4.5*Math.sqrt(spd())));
   sun.target.position.copy(P);sun.position.set(P.x-9,P.y+24,P.z+7);
   if(conf.visible){const M=new THREE.Matrix4(),e=new V3(1,1,1),q=new THREE.Quaternion();cp.forEach((c,i)=>{c.v.y-=9*dt;c.v.multiplyScalar(Math.exp(-dt*.9));c.p.addScaledVector(c.v,dt);c.r.x+=dt*5;c.r.y+=dt*3;conf.setMatrixAt(i,M.compose(c.p,q.setFromEuler(c.r),e))});conf.instanceMatrix.needsUpdate=true}
   if(msgT>0){msgT-=dt;if(msgT<=0)$('msg').textContent=''}
   if(!$('hud').hidden){$('prog').style.width=clamp((1-rem(S)/L.rem0)*100,0,100)+'%';$('coins').textContent=run.coins;const rk=run.rk;$('fuel').hidden=!rk;if(rk){const f=rk.on?clamp(1-rk.t/FLY,0,1):rk.f;$('fuelb').style.width=f*100+'%';$('fuel').className=rk.on?'on':'';$('fuelt').textContent=rk.on?(rk.land||rk.t>FLY?'もうすぐ ちゃくち':'ひこう中'):rk.f>=1?'まんタン':'はしって ためよう'}$('dot').style.transform=`translate(${inp.x*25}px,${-inp.y*25}px)`}
-  if(roll&&ac){const jet=run.rk?.on||run.tor||at(S).a.wind,on=(ground||jet)&&state==='play'&&!save.mute;roll.gain.setTargetAtTime(on?(jet?(run.rk?.on||run.tor?.85:.5):clamp(v*.05,0,.6)):0,ac.currentTime,.06);roll.f.frequency.setTargetAtTime(jet?1500:150+v*50,ac.currentTime,.08)}
+  if(roll&&ac){const jet=run.rk?.on||run.tor||at(S).a.wind,on=(ground||jet)&&state==='play'&&!save.mute;roll.gain.setTargetAtTime(on?(jet?(run.rk?.on||run.tor?.85:.5):clamp(v*.05,0,.6)):0,ac.currentTime,.06);roll.f.frequency.setTargetAtTime(jet?1500:150+v*spd()*50,ac.currentTime,.08)}
   gl.render(scene,cam)}
 let last=0,acc=0;
 function tick(dt){readInput();
   if(state==='ready'){ready-=dt;inp.x=inp.y=0;if(ready<=0){zero=raw&&{...raw};state='play';say('スタート！',.7)}}
-  if(state==='play'||state==='won'){acc+=dt;while(acc>=1/120){step(1/120);acc-=1/120}}
+  if(state==='play'||state==='won'){acc+=dt*spd();while(acc>=1/120){step(1/120);acc-=1/120}}
   if(state==='won'&&winT>0){winT-=dt;if(winT<=0)winSheet()}}
 function loop(n){requestAnimationFrame(loop);const dt=Math.min((n-last)/1000,.05);last=n;watchAudio(performance.now());if(window.__stop)return;tick(dt);draw(dt)}
 setSkin(save.skin);menu();requestAnimationFrame(loop);

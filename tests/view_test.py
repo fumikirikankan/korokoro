@@ -9,10 +9,10 @@ for(let i=0;i<max;i++){const q=g.at(g.S),d=(g.P.x-q.x)*Math.cos(q.h)+(g.P.z-q.z)
  if(C(g,i))break}g.draw(1/60);return out}'''
 LP="g.L.p.findIndex(q=>q.loop)/2"
 OB=lambda k,i=0:f"g.L.objs.filter(o=>o.k==='{k}')[{i}].s"
-A=[('前進',0,20,0,.8,'0',240),('後退',1,60,0,"i<60?0:-.8",'0',420),('後退→前へ',1,60,0,"i<60?0:i<400?-.8:i<440?0:-1",'0',760),
-('ループ入口',3,LP,14,.8,f'g.S>{LP}+2',900),('ループ中腹',3,LP,14,.8,f'g.S>{LP}+13',900),('ループ頂上',3,LP,14,.8,f'g.S>{LP}+23',900),('ループ下り',3,LP,14,.8,f'g.S>{LP}+34',900),('ループ出口',3,LP,14,.8,f'g.S>{LP}+50',900),
-('平均台',20,17,0,.4,'g.S>24',900),('コンベア',21,16,0,.5,'g.S>22',900),('円筒',22,16,0,.4,'g.S>23',900),('押し出し機',23,OB('piston'),7,"g.S>%s-5?0:.4"%OB('piston'),"i>100&&g.extAt(%s,g.T)>.6"%"g.L.objs.find(o=>o.k==='piston')",900),
-('プレス機',14,OB('stomp'),7,"g.S>%s-4.5?0:.4"%OB('stomp'),"i>100&&g.extAt(g.L.objs.find(o=>o.k==='stomp'),g.T)>.9",900),('大ループ',28,LP,14,.8,f'g.S>{LP}+16',900)]
+A=[('前進',30,20,0,.8,'0',240),('後退',31,60,0,"i<60?0:-.8",'0',420),('後退→前へ',31,60,0,"i<60?0:i<400?-.8:i<440?0:-1",'0',760),
+('ループ入口',33,LP,14,.8,f'g.S>{LP}+2',900),('ループ中腹',33,LP,14,.8,f'g.S>{LP}+13',900),('ループ頂上',33,LP,14,.8,f'g.S>{LP}+23',900),('ループ下り',33,LP,14,.8,f'g.S>{LP}+34',900),('ループ出口',33,LP,14,.8,f'g.S>{LP}+50',900),
+('平均台',20,17,0,.4,'g.S>24',900),('コンベア',11,16,0,.5,'g.S>22',900),('円筒',22,16,0,.4,'g.S>23',900),('押し出し機',13,OB('piston'),7,"g.S>%s-5?0:.4"%OB('piston'),"i>100&&g.extAt(%s,g.T)>.6"%"g.L.objs.find(o=>o.k==='piston')",900),
+('プレス機',4,OB('stomp'),7,"g.S>%s-4.5?0:.4"%OB('stomp'),"i>100&&g.extAt(g.L.objs.find(o=>o.k==='stomp'),g.T)>.9",900),('大ループ',18,LP,14,.8,f'g.S>{LP}+16',900)]
 from PIL import Image
 with sync_playwright() as p:
   b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']);g=b.new_page(viewport={'width':390,'height':760});g.on('pageerror',lambda e:print('ERR',str(e)[:300]));g.goto('http://localhost:8131/');g.wait_for_timeout(600);g.evaluate('window.__stop=1')
